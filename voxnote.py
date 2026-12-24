@@ -246,7 +246,10 @@ class Engines:
             from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
             repo = MODELS["opus_enfr" if direction == "en-fr" else "opus_fren"]["repo"]
             tok = AutoTokenizer.from_pretrained(repo, **self._hf())
-            model = AutoModelForSeq2SeqLM.from_pretrained(repo, **self._hf())
+            # use_safetensors=True : évite l'ancien pytorch_model.bin
+            # (format pickle refusé par PyTorch >= 2.6 avec weights_only)
+            model = AutoModelForSeq2SeqLM.from_pretrained(
+                repo, use_safetensors=True, **self._hf())
             model.eval()
             self._mt[direction] = (tok, model)
             return self._mt[direction]

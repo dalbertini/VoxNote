@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.1] — 24 décembre 2026
+
+### Corrigé
+- Traduction : force `use_safetensors=True` pour Opus-MT. Les dépôts
+  Helsinki-NLP proposent un model.safetensors moderne ; l'ancien
+  pytorch_model.bin (pickle) est refusé par PyTorch ≥ 2.6
+  (`weights_only=True`).
+
 ## [0.2.0] — 24 décembre 2026
 
 ### Ajouté
