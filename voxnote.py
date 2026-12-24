@@ -64,6 +64,36 @@ def _install_kernels_stub():
 
 _install_kernels_stub()
 
+
+def _patch_inspect_for_torch():
+    """Dans l'exe PyInstaller, torch.library._register_fake appelle
+    inspect.getframeinfo (pour un simple message de diagnostic) et ce
+    appel échoue (« _path_normpath: path should be string ... not
+    function ») à cause du hook inspect de PyInstaller. On blinde
+    getframeinfo : en cas d'échec, on renvoie un frame vide au lieu de
+    faire planter l'import de torch."""
+    import inspect
+
+    _orig_getframeinfo = inspect.getframeinfo
+
+    class _FrameFallback:
+        filename = "<indisponible>"
+        lineno = 0
+        function = ""
+        code_context = ()
+        index = None
+
+    def _safe_getframeinfo(*args, **kwargs):
+        try:
+            return _orig_getframeinfo(*args, **kwargs)
+        except Exception:
+            return _FrameFallback()
+
+    inspect.getframeinfo = _safe_getframeinfo
+
+
+_patch_inspect_for_torch()
+
 import sys
 import threading
 import subprocess

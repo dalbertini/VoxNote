@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.6] — 24 décembre 2026
+
+### Corrigé
+- Exe : blinde `inspect.getframeinfo` avant l'import de torch. Son
+  initialisation (`register_fake`) appelait getframeinfo pour un simple
+  diagnostic et plantait dans l'exe PyInstaller
+  (« _path_normpath: path should be string ... not function »).
+
 ## [0.2.5] — 24 décembre 2026
 
 ### Corrigé
