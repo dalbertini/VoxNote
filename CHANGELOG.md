@@ -3,6 +3,16 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.0] — 24 décembre 2026
+
+### Ajouté
+- Bouton **« → Traduire »** dans l'onglet Dictée : envoie le texte dicté
+  dans l'onglet Traduction et lance la traduction immédiatement.
+- **Raccourci clavier global** configurable dans l'onglet Administration
+  (par défaut Ctrl+Alt+D) : bascule enregistrement/transcription même si
+  VoxNote n'est pas la fenêtre active (bibliothèque `keyboard`).
+- Dépendance `keyboard` ajoutée aux requirements.
+
 ## [0.1.6] — 24 décembre 2026
 
 ### Corrigé

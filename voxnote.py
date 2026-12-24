@@ -78,6 +78,7 @@ def load_config():
         "target_program": "interne",   # "interne" | "notepad" | chemin exe
         "clean_transcript": True,      # retirer hésitations et répétitions
         "models_dir": None,            # dossier des modèles (ex: D:\modeles)
+        "hotkey_dict": "ctrl+alt+d",   # raccourci global dictée (bascule)
     }
     if os.path.exists(CONFIG_PATH):
         try:
@@ -393,6 +394,9 @@ class App(tk.Tk):
                    command=self._copy_dict).pack(side="left", padx=3)
         ttk.Button(row, text="Envoyer vers le programme",
                    command=self._send_to_program).pack(side="left", padx=3)
+        ttk.Button(row, text="→ Traduire",
+                   command=self._dict_to_translate).pack(side="left",
+                                                         padx=3)
         ttk.Button(row, text="Effacer",
                    command=lambda: self.txt_dict.delete("1.0", "end")
                    ).pack(side="left", padx=3)
@@ -429,7 +433,25 @@ class App(tk.Tk):
             return None
         return self._device_map[k]
 
+    def _dict_to_translate(self):
+        """Envoie le texte dicté vers l'onglet Traduction et traduit."""
+        txt = self.txt_dict.get("1.0", "end").strip()
+        if not txt:
+            self.lbl_status.config(text="Rien à traduire : dictez d'abord.")
+            return
+        self.txt_src.delete("1.0", "end")
+        self.txt_src.insert("1.0", txt)
+        self.notebook.select(self.tab_trad)
+        self._do_translate()
+
     # --- push-to-talk -----------------------------------------------------
+    def _ptt_toggle(self):
+        """Bascule dictée ON/OFF (utilisé par le raccourci global)."""
+        if getattr(self, "recorder", None) is not None:
+            self._ptt_release()
+        else:
+            self._ptt_press()
+
     def _ptt_press(self, _event=None):
         dev = self._selected_device()
         if dev != self.cfg.get("input_device"):
@@ -675,6 +697,22 @@ class App(tk.Tk):
                              "temporaire puis ouvert dans le programme choisi."
                              ).pack(anchor="w", padx=8, pady=(0, 6))
 
+        # --- Raccourcis clavier ---
+        box25 = ttk.Labelframe(f, text="Raccourcis clavier (globaux)")
+        box25.pack(fill="x", pady=6)
+        row = ttk.Frame(box25)
+        row.pack(fill="x", padx=8, pady=6)
+        ttk.Label(row, text="Dicter (bascule) :").pack(side="left")
+        self.var_hotkey = tk.StringVar(
+            value=self.cfg.get("hotkey_dict") or "ctrl+alt+d")
+        ent_hk = ttk.Entry(row, textvariable=self.var_hotkey, width=22)
+        ent_hk.bind("<Return>", lambda e: self._apply_hotkey())
+        ent_hk.pack(side="left", padx=6)
+        ttk.Button(row, text="Appliquer", width=10,
+                   command=self._apply_hotkey).pack(side="left", padx=4)
+        self.lbl_hotkey = ttk.Label(box25, text="", foreground="#666")
+        self.lbl_hotkey.pack(anchor="w", padx=8, pady=(0, 6))
+
         # --- Modèles ---
         box3 = ttk.Labelframe(f, text="Modèles IA locaux")
         box3.pack(fill="both", expand=True, pady=6)
@@ -712,8 +750,52 @@ class App(tk.Tk):
             self.cb_target.set(t)
 
         self._thread(self._check_all_models)
+        # raccourci global au démarrage
+        self._register_hotkey(self.cfg.get("hotkey_dict"))
 
     # --- admin callbacks ---------------------------------------------------
+    def _apply_hotkey(self):
+        """Sauvegarde et (ré)enregistre le raccourci global de dictée."""
+        combo = (self.var_hotkey.get() or "").strip().lower()
+        if not combo:
+            self.lbl_hotkey.config(
+                text="Raccourci vide — aucune touche globale active.")
+            self.cfg["hotkey_dict"] = None
+            save_config(self.cfg)
+            self._unregister_hotkey()
+            return
+        self.cfg["hotkey_dict"] = combo
+        save_config(self.cfg)
+        self._register_hotkey(combo)
+
+    def _register_hotkey(self, combo):
+        self._unregister_hotkey()
+        try:
+            import keyboard
+        except ImportError:
+            self.lbl_hotkey.config(
+                text=f"{combo} : bibliothèque 'keyboard' manquante "
+                     f"(pip install keyboard).")
+            return
+        try:
+            self._hotkey_handle = keyboard.add_hotkey(
+                combo, self._ptt_toggle, suppress=False)
+            self.lbl_hotkey.config(
+                text=f"✔ {combo} : démarre/arrête la dictée, même si "
+                     f"VoxNote n'est pas la fenêtre active.")
+        except Exception as e:
+            self.lbl_hotkey.config(text=f"✖ raccourci invalide : {e}")
+
+    def _unregister_hotkey(self):
+        h = getattr(self, "_hotkey_handle", None)
+        if h is not None:
+            try:
+                import keyboard
+                keyboard.remove_hotkey(h)
+            except Exception:
+                pass
+            self._hotkey_handle = None
+
     def _browse_models_dir(self):
         d = filedialog.askdirectory(
             title="Choisir le dossier des modèles")
