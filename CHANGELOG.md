@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.7] — 24 décembre 2026
+
+### Corrigé
+- Exe : étend le blindage `inspect` à `getmodule`, `getabsfile` et
+  `getsourcefile` — torch.library les appelle aussi pour ses
+  diagnostics et faisait planter l'import
+  (« _path_normpath ... not function »).
+
 ## [0.2.6] — 24 décembre 2026
 
 ### Corrigé

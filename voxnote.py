@@ -91,6 +91,38 @@ def _patch_inspect_for_torch():
 
     inspect.getframeinfo = _safe_getframeinfo
 
+    # torch/library.py appelle aussi inspect.getmodule(frame) pour un
+    # diagnostic ; même blindage pour toute la famille inspect.
+    _orig_getmodule = inspect.getmodule
+
+    def _safe_getmodule(*args, **kwargs):
+        try:
+            return _orig_getmodule(*args, **kwargs)
+        except Exception:
+            return None
+
+    inspect.getmodule = _safe_getmodule
+
+    _orig_getabsfile = inspect.getabsfile
+
+    def _safe_getabsfile(*args, **kwargs):
+        try:
+            return _orig_getabsfile(*args, **kwargs)
+        except Exception:
+            return "<indisponible>"
+
+    inspect.getabsfile = _safe_getabsfile
+
+    _orig_getsourcefile = inspect.getsourcefile
+
+    def _safe_getsourcefile(*args, **kwargs):
+        try:
+            return _orig_getsourcefile(*args, **kwargs)
+        except Exception:
+            return None
+
+    inspect.getsourcefile = _safe_getsourcefile
+
 
 _patch_inspect_for_torch()
 
