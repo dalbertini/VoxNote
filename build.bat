@@ -9,9 +9,17 @@ echo [2/2] Construction de VoxNote.exe (peut prendre plusieurs minutes)...
 rem --collect-all kernels : embarque _rust.pyd et ses DLL (sinon DLL load failed)
 rem --collect-all transformers : embarque les modeles charges dynamiquement
 rem                         (Cohere ASR, Marian/Opus-MT, etc.)
+rem --add-binary python3.dll : les extensions Rust (PyO3, ex. kernels._rust)
+rem                         se lient a l'API stable python3.dll que
+rem                         PyInstaller n'inclut PAS par defaut.
+set PYDIR=%LOCALAPPDATA%\Programs\Python\Python315
+if not exist "%PYDIR%\python3.dll" (
+  for /f "delims=" %%i in ('python -c "import sys,os;print(os.path.dirname(sys.executable))"') do set PYDIR=%%i
+)
 pyinstaller --onefile --noconsole --name VoxNote ^
   --collect-all kernels ^
   --collect-all transformers ^
+  --add-binary "%PYDIR%\python3.dll;." ^
   voxnote.py || goto :err
 echo.
 echo === Termine ! Executable : dist\VoxNote.exe ===

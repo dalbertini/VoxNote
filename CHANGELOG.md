@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.4] — 24 décembre 2026
+
+### Corrigé
+- `build.bat` : embarque `python3.dll` (API stable) que PyInstaller
+  n'inclut pas par défaut ; les extensions Rust/PyO3 comme
+  `kernels._rust` se lient à elle, d'où le « DLL load failed »
+  persistant dans l'exe malgré `--collect-all kernels`.
+
 ## [0.2.3] — 24 décembre 2026
 
 ### Corrigé
