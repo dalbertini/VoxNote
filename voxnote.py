@@ -134,6 +134,24 @@ def _patch_inspect_for_torch():
 
 _patch_inspect_for_torch()
 
+
+def _patch_transformers_kernel_mapping():
+    """Neutralise la construction de la table des noyaux Hub par
+    transformers (`set_use_kernels` → `_build_kernel_mapping`), qui
+    exige la vraie API du paquet `kernels` (enum Mode, etc.). VoxNote
+    n'utilise aucun noyau Hub : table vide, fonctions no-op."""
+    try:
+        import transformers.integrations.hub_kernels as _hk
+    except Exception:
+        return
+    if getattr(_hk, "_voxnote_patched", False):
+        return
+    _hk._build_kernel_mapping = lambda: {}
+    _hk.register_kernel_mapping_transformers = lambda: None
+    _hk.get_kernel_mapping_transformers = lambda: {}
+    _hk._voxnote_patched = True
+
+
 import sys
 import threading
 import subprocess
@@ -293,6 +311,7 @@ class Engines:
                 return self._st[key]
             import torch
             from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
+            _patch_transformers_kernel_mapping()
             repo = MODELS["cohere"]["repo"]
             processor = AutoProcessor.from_pretrained(repo, **self._hf())
             # float32 : les poids BFloat16 par défaut font échouer la
@@ -344,6 +363,7 @@ class Engines:
             if direction in self._mt:
                 return self._mt[direction]
             from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
+            _patch_transformers_kernel_mapping()
             repo = MODELS["opus_enfr" if direction == "en-fr" else "opus_fren"]["repo"]
             tok = AutoTokenizer.from_pretrained(repo, **self._hf())
             # use_safetensors=True : évite l'ancien pytorch_model.bin

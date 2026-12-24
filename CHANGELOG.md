@@ -3,6 +3,15 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.10] — 24 décembre 2026
+
+### Corrigé
+- Exe : neutralise la table des noyaux Hub de transformers
+  (`_build_kernel_mapping` exigeait la vraie API `kernels`, enum Mode,
+  etc.) — VoxNote n'utilise aucun noyau Hub, table vide et fonctions
+  no-op, patchées dès l'import de transformers dans `load_stt` et
+  `load_mt`.
+
 ## [0.2.9] — 24 décembre 2026
 
 ### Corrigé
