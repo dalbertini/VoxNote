@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.5] — 24 décembre 2026
+
+### Corrigé
+- Contourne définitivement le bug PyInstaller `kernels._rust` (DLL load
+  failed) : si le module Rust optionnel `kernels` (noyaux du Hub, non
+  utilisés par VoxNote) ne peut pas être importé, un stub le remplace.
+  L'exe n'a plus besoin de le charger du tout.
+
 ## [0.2.4] — 24 décembre 2026
 
 ### Corrigé

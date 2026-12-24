@@ -34,6 +34,36 @@ import os
 # désactive l'avertissement inutile de huggingface_hub.
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
+
+def _install_kernels_stub():
+    """Contourne un bug PyInstaller : l'extension Rust `kernels._rust`
+    ne se charge pas dans l'exe (DLL introuvable). Ce module ne sert
+    qu'aux noyaux téléchargés depuis le Hub, inutile pour VoxNote : on
+    le remplace par un stub si l'import échoue (typiquement dans l'exe).
+    Sous Python normal, le vrai module est utilisé sans changement."""
+    import sys
+    import types
+    if "kernels" in sys.modules:
+        return
+    try:
+        import kernels  # noqa: F401  (dispo ? on ne touche à rien)
+        return
+    except Exception:
+        pass
+
+    class _KernelsStub(types.ModuleType):
+        def __getattr__(self, name):
+            def _unavailable(*args, **kwargs):
+                raise RuntimeError(
+                    "Fonction « kernels » du Hub indisponible dans "
+                    "l'exécutable (non nécessaire pour VoxNote).")
+            return _unavailable
+
+    sys.modules["kernels"] = _KernelsStub("kernels")
+
+
+_install_kernels_stub()
+
 import sys
 import threading
 import subprocess
