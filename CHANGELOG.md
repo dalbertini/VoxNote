@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.13] — 24 décembre 2026
+
+### Corrigé
+- Exe : les valeurs des enums du stub `kernels` sont désormais des
+  instances de leur classe (le setter `kernels_mode` de transformers
+  valide `isinstance(value, Mode)`). Le modèle se chargeait déjà —
+  dernier maillon : `model.eval()`.
+
 ## [0.2.12] — 24 décembre 2026
 
 ### Corrigé

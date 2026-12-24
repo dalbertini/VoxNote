@@ -78,10 +78,15 @@ def _install_kernels_stub():
         def __getattr__(cls, attr):
             if attr.startswith("__"):
                 raise AttributeError(attr)
-            return _get_const(cls.__name__, attr)
+            key = (cls.__name__, attr)
+            # instances de la classe : isinstance(value, Mode) doit marcher
+            if key not in _CONST_CACHE or not isinstance(_CONST_CACHE[key], cls):
+                _CONST_CACHE[key] = cls()
+            return _CONST_CACHE[key]
 
     def _make_enum_stub(name):
-        return _EnumMeta(name, (), {})
+        body = {"__repr__": lambda self: f"<stub {name}>"}
+        return _EnumMeta(name, (), body)
 
     class _KernelsStub(types.ModuleType):
         def __getattr__(self, name):
