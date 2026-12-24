@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.1.3] — 24 décembre 2026
+
+### Corrigé
+- Diagnostic de la dictée : journal `voxnote.log` (durée audio, niveau
+  sonore, texte transcrit, erreurs complètes) et messages d'état
+  explicites (trop court / aucun texte / erreur).
+
 ## [0.1.2] — 24 décembre 2026
 
 ### Corrigé

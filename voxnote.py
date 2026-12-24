@@ -96,6 +96,20 @@ def save_config(cfg):
         print("Config non sauvegardée :", e)
 
 
+LOG_PATH = os.path.join(APP_DIR, "voxnote.log")
+
+
+def _log(msg):
+    """Journal de diagnostic simple (voxnote.log à côté du programme)."""
+    from datetime import datetime
+    line = f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n"
+    try:
+        with open(LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(line)
+    except Exception:
+        print(line, end="")
+
+
 # --------------------------------------------------------------------------
 # Hub Hugging Face : téléchargement, version, mise à jour
 # --------------------------------------------------------------------------
@@ -440,19 +454,23 @@ class App(tk.Tk):
         self.lbl_status.config(text="Transcription en cours...")
 
         def work():
+            import traceback
+            dur = len(audio) / SAMPLE_RATE
+            peak = float(abs(audio).max()) if len(audio) else 0.0
+            _log(f"PTT: durée={dur:.2f}s, niveau_pic={peak:.3f}")
+            text = None
+            err = None
             try:
-                dur = len(audio) / SAMPLE_RATE
                 if dur < 0.3:
                     text = ""
                 else:
                     text = self.engines.transcribe(
                         audio, language="fr",
                         clean=self.cfg.get("clean_transcript", True))
+                _log(f"PTT: transcription={text!r}")
             except Exception as e:
-                def show_err():
-                    self.lbl_status.config(text=f"Erreur : {e}")
-                self._ui(show_err)
-                text = None
+                err = e
+                _log(f"PTT: ERREUR {e!r}\n{traceback.format_exc()}")
             def done():
                 self.btn_ptt.config(text="🎤 MAINTENIR pour parler",
                                    bg="#2d6a4f")
@@ -461,8 +479,18 @@ class App(tk.Tk):
                         self.txt_dict.insert("end", " ")
                     self.txt_dict.insert("end", text + "\n")
                     self.txt_dict.see("end")
-                self.lbl_status.config(
-                    text="Prêt." if text is not None else "Échec.")
+                    self.lbl_status.config(text="Prêt.")
+                elif err is not None:
+                    self.lbl_status.config(
+                        text=f"Erreur transcription : {err} (voir "
+                             f"voxnote.log)")
+                elif dur < 0.3:
+                    self.lbl_status.config(
+                        text="Trop court — maintenez le bouton plus longtemps.")
+                else:
+                    self.lbl_status.config(
+                        text=f"Aucun texte détecté ({dur:.1f}s, niveau "
+                             f"{peak:.2f} — micro muet ou trop loin ?)")
             self._ui(done)
         self._thread(work)
 
