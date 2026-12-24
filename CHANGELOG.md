@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.1.2] — 24 décembre 2026
+
+### Corrigé
+- Utilise le vrai argument Cohere `transcript_mode="clean"/"verbatim"`
+  (l'ancien `clean=` était ignoré par transformers 5.27) : les
+  hésitations sont désormais réellement retirées quand l'option est active.
+
 ## [0.1.1] — 24 décembre 2026
 
 ### Corrigé

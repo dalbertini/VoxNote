@@ -195,10 +195,11 @@ class Engines:
         if audio.ndim > 1:
             audio = audio.mean(axis=1)
 
-        # API dédiée des modèles Cohere Transcribe (transformers récents)
+        # API dédiée des modèles Cohere Transcribe (transformers >= 5.27)
         if hasattr(processor, "apply_transcription_request"):
             inputs = processor.apply_transcription_request(
-                audio, language=language, clean="clean" if clean else "verbatim"
+                audio, language=language,
+                transcript_mode="clean" if clean else "verbatim",
             )
         else:  # repli générique type Whisper
             inputs = processor(audio, sampling_rate=SAMPLE_RATE,
