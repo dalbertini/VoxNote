@@ -51,8 +51,20 @@ def _install_kernels_stub():
     except Exception:
         pass
 
+    class _StubMode:
+        """Enum Mode minimaliste, tel qu'attendu par transformers."""
+        TRAINING = "training"
+        INFERENCE = "inference"
+
     class _KernelsStub(types.ModuleType):
         def __getattr__(self, name):
+            if name == "Mode":
+                return _StubMode
+            if name == "__version__":
+                return "0.0.0"
+            if name == "__path__":
+                raise AttributeError(name)
+
             def _stub_func(*args, **kwargs):
                 # Decorateur/comme appel : rend l'objet decore inchangé.
                 def _passthrough(obj):

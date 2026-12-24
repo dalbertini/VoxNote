@@ -3,6 +3,12 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.11] — 24 décembre 2026
+
+### Corrigé
+- Exe : le stub `kernels` fournit un enum `Mode` minimaliste
+  (TRAINING/INFERENCE) exigé par `modeling_utils.set_use_kernels`.
+
 ## [0.2.10] — 24 décembre 2026
 
 ### Corrigé
