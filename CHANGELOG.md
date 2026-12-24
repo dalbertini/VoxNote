@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.12] — 24 décembre 2026
+
+### Corrigé
+- Exe : le stub `kernels` génère des enums complets à la volée
+  (Device, KernelizeFallback, LayerRepository, Mode...), avec objets
+  constants par attribut pour des comparaisons fiables — couvre tous
+  les symboles listés dans transformers/integrations/hub_kernels.py.
+
 ## [0.2.11] — 24 décembre 2026
 
 ### Corrigé

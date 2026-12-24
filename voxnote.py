@@ -51,19 +51,46 @@ def _install_kernels_stub():
     except Exception:
         pass
 
-    class _StubMode:
-        """Enum Mode minimaliste, tel qu'attendu par transformers."""
-        TRAINING = "training"
-        INFERENCE = "inference"
+    # Symboles « classe/enum » utilisés par transformers (hub_kernels.py) :
+    # Device, Mode, KernelizeFallback, etc. Chaque attribut accédé renvoie
+    # toujours le même objet (comparaisons fiables).
+    _ENUM_NAMES = {
+        "CUDAProperties", "Device", "KernelizeFallback",
+        "LayerRepository", "LocalLayerRepository", "Mode",
+        "ROCMProperties", "KernelMode", "DeviceMode",
+    }
+    _CONST_CACHE = {}
+
+    def _get_const(enum_name, attr):
+        key = (enum_name, attr)
+        if key not in _CONST_CACHE:
+            class _Const:
+                def __call__(self, *args, **kwargs):
+                    def _passthrough(obj):
+                        return obj
+                    return _passthrough
+                def __repr__(self):
+                    return f"<stub {enum_name}.{attr}>"
+            _CONST_CACHE[key] = _Const()
+        return _CONST_CACHE[key]
+
+    class _EnumMeta(type):
+        def __getattr__(cls, attr):
+            if attr.startswith("__"):
+                raise AttributeError(attr)
+            return _get_const(cls.__name__, attr)
+
+    def _make_enum_stub(name):
+        return _EnumMeta(name, (), {})
 
     class _KernelsStub(types.ModuleType):
         def __getattr__(self, name):
-            if name == "Mode":
-                return _StubMode
             if name == "__version__":
                 return "0.0.0"
             if name == "__path__":
                 raise AttributeError(name)
+            if name in _ENUM_NAMES:
+                return _make_enum_stub(name)
 
             def _stub_func(*args, **kwargs):
                 # Decorateur/comme appel : rend l'objet decore inchangé.
