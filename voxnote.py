@@ -229,7 +229,6 @@ class Engines:
         with torch.no_grad():
             generated = model.generate(
                 **inputs,
-                max_new_tokens=1024,
                 num_beams=1,
                 do_sample=False,
             )

@@ -3,6 +3,12 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.1.5] — 24 décembre 2026
+
+### Modifié
+- Supprime `max_new_tokens` redondant (le generation_config du modèle
+  fixe déjà max_length=512) : console propre, plus d'avertissement.
+
 ## [0.1.4] — 24 décembre 2026
 
 ### Corrigé
