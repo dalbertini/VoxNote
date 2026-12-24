@@ -29,6 +29,11 @@ Licence du code : MIT. Modèles : Apache 2.0 (Cohere nano) et CC BY 4.0
 
 import json
 import os
+
+# Cache HF sans symlinks (disques non NTFS / mode développeur désactivé) :
+# désactive l'avertissement inutile de huggingface_hub.
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
 import sys
 import threading
 import subprocess

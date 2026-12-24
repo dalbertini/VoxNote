@@ -3,6 +3,12 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.1.1] — 24 décembre 2026
+
+### Corrigé
+- Silence l'avertissement de symlinks de huggingface_hub sur les disques
+  Windows non compatibles (HF_HUB_DISABLE_SYMLINKS_WARNING=1 par défaut).
+
 ## [Non publié]
 
 ### Prévu
