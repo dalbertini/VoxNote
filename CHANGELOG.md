@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.1.6] — 24 décembre 2026
+
+### Corrigé
+- Ajoute `sentencepiece` aux dépendances : sans lui, AutoTokenizer ne
+  reconnaît pas la classe Marian des modèles Opus-MT et la traduction
+  échoue (« Unrecognized configuration class MarianConfig »).
+
 ## [0.1.5] — 24 décembre 2026
 
 ### Modifié
