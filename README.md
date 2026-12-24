@@ -25,6 +25,43 @@ Au premier lancement, ouvrez l'onglet **Administration générale** pour
 télécharger les modèles (~1,5 Go au total) et, si vous le souhaitez,
 choisir leur emplacement sur disque.
 
+## Antivirus (Kaspersky, Windows Defender...)
+
+VoxNote utilise légitimement deux fonctions surveillées de près par les
+antivirus : le **microphone** (dictée) et un **hook clavier global**
+(raccourci de dictée, même fenêtre inactive). Un script Python qui ouvre
+le micro et écoute le clavier ressemble à un logiciel espion pour un
+antivirus ; c'est un faux positif normal.
+
+- **Au premier lancement**, l'antivirus peut afficher une demande
+  d'autorisation d'accès au micro : cochez *« Mémoriser le choix pour
+  cette application »* avant d'autoriser.
+- **Si la demande revient à chaque lancement** (le PID du processus
+  change, c'est normal) : créez la règle sur le *chemin* de
+  l'application, pas sur le processus. Dans Kaspersky :
+  *Paramètres → Protection → Zone de confiance → Ajouter* l'application
+  `voxnote.py` en cochant *« Ne pas hériter des restrictions de
+  l'application parente »* et *« Ne pas activer le contrôle de
+  l'enregistrement des données personnelles »*.
+- **La solution définitive** est de lancer VoxNote via son exécutable
+  (voir ci-dessous) : l'identité de l'application devient fixe et une
+  seule règle antivirus suffit pour toujours.
+
+VoxNote est 100 % local : rien ne quitte votre machine, aucun compte,
+aucune télémétrie.
+
+## Créer l'exécutable (optionnel)
+
+```bash
+pip install pyinstaller
+pyinstaller --onefile --noconsole --name VoxNote voxnote.py
+```
+
+L'exécutable `dist/VoxNote.exe` s'exécute sans installation Python.
+Attention : l'embarquement de PyTorch rend l'exe volumineux
+(~1,5-2 Go). Placez-le dans le dossier de votre choix ; la
+configuration (`config.json`) se crée à côté de lui.
+
 ## Licences
 
 - Code : MIT

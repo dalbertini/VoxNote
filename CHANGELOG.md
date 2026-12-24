@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.2] — 24 décembre 2026
+
+### Ajouté
+- README : section « Antivirus » (faux positifs micro/clavier, règle
+  Kaspersky sur le chemin, pas le PID) et « Créer l'exécutable ».
+- `build.bat` : construction de `dist/VoxNote.exe` en un double-clic
+  (PyInstaller onefile, sans console).
+
 ## [0.2.1] — 24 décembre 2026
 
 ### Corrigé
