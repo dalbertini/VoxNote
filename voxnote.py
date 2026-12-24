@@ -194,8 +194,10 @@ class Engines:
             from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
             repo = MODELS["cohere"]["repo"]
             processor = AutoProcessor.from_pretrained(repo, **self._hf())
+            # float32 : les poids BFloat16 par défaut font échouer la
+            # convolution sur CPU (type d'entrée != type des biais).
             model = AutoModelForSpeechSeq2Seq.from_pretrained(
-                repo, **self._hf())
+                repo, dtype=torch.float32, **self._hf())
             model.eval()
             self._st[key] = (processor, model)
             return self._st[key]
@@ -218,6 +220,11 @@ class Engines:
         else:  # repli générique type Whisper
             inputs = processor(audio, sampling_rate=SAMPLE_RATE,
                                return_tensors="pt")
+
+        # aligne device et dtype (comme dans la doc Cohere/transformers)
+        if hasattr(inputs, "to"):
+            inputs = inputs.to(device=model.device,
+                               dtype=next(model.parameters()).dtype)
 
         with torch.no_grad():
             generated = model.generate(

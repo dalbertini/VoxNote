@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.1.4] — 24 décembre 2026
+
+### Corrigé
+- `RuntimeError: Input type (float) and bias type (BFloat16)` : le modèle
+  Cohere est maintenant chargé en float32 sur CPU et les entrées sont
+  alignées sur le device/dtype du modèle. La transcription fonctionne.
+
 ## [0.1.3] — 24 décembre 2026
 
 ### Corrigé
