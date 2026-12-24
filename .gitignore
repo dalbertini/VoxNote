@@ -1,0 +1,15 @@
+# Configuration locale (micro, programmes, chemins)
+config.json
+
+# Suivi des versions de modèles téléchargés
+models_versions.json
+
+# Cache / sortie audio temporaires
+*.wav
+*.mp3
+__pycache__/
+*.pyc
+
+# Environnements virtuels
+venv/
+.venv/

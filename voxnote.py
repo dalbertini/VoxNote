@@ -1,0 +1,794 @@
+# -*- coding: utf-8 -*-
+"""
+VoxNote — dictée & traduction locales (Windows, Tkinter)
+=====================================================================
+
+Onglets :
+  1. Dictée            : push-to-talk (maintenir le bouton pour parler),
+                         transcription via Cohere Transcribe 2 Nano,
+                         sortie vers zone de texte interne, presse-papiers
+                         ou programme externe (Bloc-notes, Notepad++...).
+  2. Traduction        : EN<->FR via Opus-MT (Helsinki-NLP), local.
+  3. Administration    : choix du périphérique audio d'entrée,
+                         téléchargement et mise à jour des modèles
+                         (individuels ou bouton global), état en direct.
+
+Installation (une seule fois) :
+    pip install torch transformers huggingface_hub sounddevice numpy
+
+Puis simplement :
+    python voxnote.py
+
+Les modèles (~1,5 Go au total) se téléchargent depuis l'onglet
+Administration au premier lancement. Tout tourne en local, aucune
+donnée ne quitte la machine.
+
+Licence du code : MIT. Modèles : Apache 2.0 (Cohere nano) et CC BY 4.0
+(Opus-MT, vérifier la version).
+"""
+
+import json
+import os
+import sys
+import threading
+import subprocess
+import tempfile
+import queue
+
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog
+
+APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
+CONFIG_PATH = os.path.join(APP_DIR, "config.json")
+
+# --------------------------------------------------------------------------
+# Définition des modèles gérés
+# --------------------------------------------------------------------------
+
+MODELS = {
+    "cohere": {
+        "label": "Cohere Transcribe 2 Nano (dictée)",
+        "repo": "CohereLabs/cohere-transcribe-2.0-nano",
+    },
+    "opus_enfr": {
+        "label": "Opus-MT EN→FR (traduction)",
+        "repo": "Helsinki-NLP/opus-mt-en-fr",
+    },
+    "opus_fren": {
+        "label": "Opus-MT FR→EN (traduction)",
+        "repo": "Helsinki-NLP/opus-mt-fr-en",
+    },
+}
+
+SAMPLE_RATE = 16000  # Cohere nano attend du 16 kHz
+
+
+# --------------------------------------------------------------------------
+# Configuration persistante
+# --------------------------------------------------------------------------
+
+def load_config():
+    cfg = {
+        "input_device": None,          # index sounddevice ou None (défaut)
+        "target_program": "interne",   # "interne" | "notepad" | chemin exe
+        "clean_transcript": True,      # retirer hésitations et répétitions
+        "models_dir": None,            # dossier des modèles (ex: D:\modeles)
+    }
+    if os.path.exists(CONFIG_PATH):
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                cfg.update(json.load(f))
+        except Exception:
+            pass
+    return cfg
+
+
+def save_config(cfg):
+    try:
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=2, ensure_ascii=False)
+    except Exception as e:
+        print("Config non sauvegardée :", e)
+
+
+# --------------------------------------------------------------------------
+# Hub Hugging Face : téléchargement, version, mise à jour
+# --------------------------------------------------------------------------
+
+class ModelHub:
+    """Gestion du cache local des modèles + suivi de version."""
+
+    def __init__(self, models_dir=None):
+        from huggingface_hub import HfApi, snapshot_download
+        self.api = HfApi()
+        self.snapshot_download = snapshot_download
+        self.models_dir = models_dir  # None = cache par défaut de Windows
+
+    def _download_kwargs(self):
+        return {"cache_dir": self.models_dir} if self.models_dir else {}
+
+    def local_version(self, repo):
+        """Retourne le sha du commit actuellement en cache, ou None."""
+        ver_file = os.path.join(APP_DIR, "models_versions.json")
+        if os.path.exists(ver_file):
+            try:
+                with open(ver_file, "r", encoding="utf-8") as f:
+                    return json.load(f).get(repo)
+            except Exception:
+                return None
+        return None
+
+    def remote_version(self, repo):
+        return self.api.model_info(repo).sha
+
+    def is_downloaded(self, repo):
+        try:
+            self.snapshot_download(repo, local_files_only=True,
+                                    **self._download_kwargs())
+            return True
+        except Exception:
+            return False
+
+    def download(self, repo, progress_cb=None):
+        """Télécharge (ou met à jour) le modèle. Retourne le sha."""
+        path = self.snapshot_download(repo, **self._download_kwargs())
+        sha = self.api.model_info(repo).sha
+        ver_file = os.path.join(APP_DIR, "models_versions.json")
+        versions = {}
+        if os.path.exists(ver_file):
+            try:
+                with open(ver_file, "r", encoding="utf-8") as f:
+                    versions = json.load(f)
+            except Exception:
+                versions = {}
+        versions[repo] = sha
+        with open(ver_file, "w", encoding="utf-8") as f:
+            json.dump(versions, f, indent=2)
+        return path
+
+
+# --------------------------------------------------------------------------
+# Moteur de transcription (Cohere nano) et de traduction (Opus-MT)
+# --------------------------------------------------------------------------
+
+class Engines:
+    """Charge les modèles une seule fois, en RAM, à la demande."""
+
+    def __init__(self, cfg=None):
+        self._cfg = cfg or {}
+        self._st = {}     # (processor, model) transcription
+        self._mt = {}     # (tokenizer, model) traduction
+        self._lock = threading.Lock()
+
+    def _hf(self):
+        """Kwargs de chargement (dossier modèles personnalisé)."""
+        d = self._cfg.get("models_dir")
+        return {"cache_dir": d} if d else {}
+
+    # ---- transcription -------------------------------------------------
+    def load_stt(self):
+        key = "cohere"
+        with self._lock:
+            if key in self._st:
+                return self._st[key]
+            import torch
+            from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
+            repo = MODELS["cohere"]["repo"]
+            processor = AutoProcessor.from_pretrained(repo, **self._hf())
+            model = AutoModelForSpeechSeq2Seq.from_pretrained(
+                repo, **self._hf())
+            model.eval()
+            self._st[key] = (processor, model)
+            return self._st[key]
+
+    def transcribe(self, audio_16k, language="fr", clean=True):
+        """audio_16k : liste/numpy mono 16 kHz. Retourne le texte."""
+        import torch
+        import numpy as np
+        processor, model = self.load_stt()
+        audio = np.asarray(audio_16k, dtype=np.float32)
+        if audio.ndim > 1:
+            audio = audio.mean(axis=1)
+
+        # API dédiée des modèles Cohere Transcribe (transformers récents)
+        if hasattr(processor, "apply_transcription_request"):
+            inputs = processor.apply_transcription_request(
+                audio, language=language, clean="clean" if clean else "verbatim"
+            )
+        else:  # repli générique type Whisper
+            inputs = processor(audio, sampling_rate=SAMPLE_RATE,
+                               return_tensors="pt")
+
+        with torch.no_grad():
+            generated = model.generate(
+                **inputs,
+                max_new_tokens=1024,
+                num_beams=1,
+                do_sample=False,
+            )
+        text = processor.batch_decode(
+            generated, skip_special_tokens=True)[0].strip()
+        return text
+
+    # ---- traduction -----------------------------------------------------
+    def load_mt(self, direction):
+        """direction : 'en-fr' ou 'fr-en'."""
+        with self._lock:
+            if direction in self._mt:
+                return self._mt[direction]
+            from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
+            repo = MODELS["opus_enfr" if direction == "en-fr" else "opus_fren"]["repo"]
+            tok = AutoTokenizer.from_pretrained(repo, **self._hf())
+            model = AutoModelForSeq2SeqLM.from_pretrained(repo, **self._hf())
+            model.eval()
+            self._mt[direction] = (tok, model)
+            return self._mt[direction]
+
+    def translate(self, text, direction):
+        import torch
+        tok, model = self.load_mt(direction)
+        batch = tok([text], return_tensors="pt", truncation=True,
+                    max_length=512)
+        with torch.no_grad():
+            gen = model.generate(**batch, max_new_tokens=512,
+                                 num_beams=4)
+        return tok.decode(gen[0], skip_special_tokens=True).strip()
+
+
+# --------------------------------------------------------------------------
+# Enregistreur push-to-talk
+# --------------------------------------------------------------------------
+
+class Recorder:
+    """Enregistre depuis le micro choisi dans un thread, 16 kHz mono."""
+
+    def __init__(self, device_index=None):
+        self.device_index = device_index
+        self._q = queue.Queue()
+        self._stream = None
+
+    def start(self):
+        import sounddevice as sd
+        self._q = queue.Queue()
+
+        def callback(indata, frames, time_info, status):
+            self._q.put(indata.copy())
+
+        self._stream = sd.InputStream(
+            samplerate=SAMPLE_RATE, channels=1, dtype="float32",
+            device=self.device_index, callback=callback,
+        )
+        self._stream.start()
+
+    def stop(self):
+        """Arrête et retourne le numpy array mono 16 kHz."""
+        import numpy as np
+        if self._stream is not None:
+            self._stream.stop()
+            self._stream.close()
+            self._stream = None
+        chunks = []
+        while not self._q.empty():
+            chunks.append(self._q.get())
+        if not chunks:
+            return np.zeros(0, dtype=np.float32)
+        return np.concatenate(chunks, axis=0).flatten()
+
+
+# --------------------------------------------------------------------------
+# Interface Tkinter
+# --------------------------------------------------------------------------
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("VoxNote — dictée & traduction locales")
+        self.geometry("880x640")
+        self.minsize(720, 520)
+
+        self.cfg = load_config()
+        self.engines = Engines(self.cfg)
+        try:
+            self.hub = ModelHub(self.cfg.get("models_dir"))
+        except Exception:
+            self.hub = None
+
+        self._build_notebook()
+        self._build_dictation_tab()
+        self._build_translation_tab()
+        self._build_admin_tab()
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    # ---------------------------------------------------------------- utils
+    def _thread(self, fn):
+        t = threading.Thread(target=fn, daemon=True)
+        t.start()
+
+    def _ui(self, fn):
+        """Exécute fn dans le thread Tk (thread-safe)."""
+        self.after(0, fn)
+
+    # ------------------------------------------------------------ notebook
+    def _build_notebook(self):
+        style = ttk.Style(self)
+        try:
+            style.theme_use("vista")
+        except Exception:
+            pass
+        self.notebook = ttk.Notebook(self)
+        self.notebook.pack(fill="both", expand=True, padx=8, pady=8)
+
+        self.tab_dict = ttk.Frame(self.notebook, padding=10)
+        self.tab_trad = ttk.Frame(self.notebook, padding=10)
+        self.tab_admin = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(self.tab_dict, text="  Dictée  ")
+        self.notebook.add(self.tab_trad, text="  Traduction  ")
+        self.notebook.add(self.tab_admin, text="  Administration générale  ")
+
+    # ================================================================ DICTÉE
+    def _build_dictation_tab(self):
+        f = self.tab_dict
+
+        # Ligne périphérique
+        row = ttk.Frame(f)
+        row.pack(fill="x", pady=(0, 6))
+        ttk.Label(row, text="Micro :").pack(side="left")
+        self.cb_device = ttk.Combobox(row, state="readonly", width=48)
+        self.cb_device.pack(side="left", padx=6)
+        ttk.Button(row, text="↻", width=3,
+                   command=self.refresh_devices).pack(side="left")
+
+        # Bouton push-to-talk
+        self.btn_ptt = tk.Button(
+            f, text="🎤 MAINTENIR pour parler", font=("Segoe UI", 13, "bold"),
+            bg="#2d6a4f", fg="white", activebackground="#40916c",
+            activeforeground="white", relief="flat", padx=20, pady=16,
+            cursor="arrow",
+        )
+        self.btn_ptt.pack(fill="x", pady=10)
+        self.btn_ptt.bind("<ButtonPress-1>", self._ptt_press)
+        self.btn_ptt.bind("<ButtonRelease-1>", self._ptt_release)
+
+        self.lbl_status = ttk.Label(f, text="Prêt. Maintenez le bouton "
+                                            "enfoncé et parlez.")
+        self.lbl_status.pack(fill="x")
+
+        # Zone de texte (notepad interne v1)
+        lbl = ttk.Label(f, text="Texte dicté :")
+        lbl.pack(fill="x", pady=(10, 2))
+        self.txt_dict = tk.Text(f, wrap="word", font=("Consolas", 11),
+                                undo=True, height=12)
+        self.txt_dict.pack(fill="both", expand=True)
+
+        # Actions
+        row = ttk.Frame(f)
+        row.pack(fill="x", pady=6)
+        ttk.Button(row, text="Copier",
+                   command=self._copy_dict).pack(side="left", padx=3)
+        ttk.Button(row, text="Envoyer vers le programme",
+                   command=self._send_to_program).pack(side="left", padx=3)
+        ttk.Button(row, text="Effacer",
+                   command=lambda: self.txt_dict.delete("1.0", "end")
+                   ).pack(side="left", padx=3)
+        self.refresh_devices()
+
+    def refresh_devices(self):
+        """Liste les micros disponibles et restaure la sélection."""
+        try:
+            import sounddevice as sd
+            devices = sd.query_devices()
+            inputs = [(i, d["name"]) for i, d in enumerate(devices)
+                      if d.get("max_input_channels", 0) > 0]
+        except Exception as e:
+            inputs = []
+            self.lbl_status.config(text=f"Erreur audio : {e}")
+        names = ["(Par défaut du système)"] + [n for _, n in inputs]
+        self._device_map = [None] + [i for i, _ in inputs]
+        self.cb_device["values"] = names
+        # restaure la config
+        sel = self.cfg.get("input_device")
+        for k, idx in enumerate(self._device_map):
+            if idx == sel:
+                self.cb_device.current(k)
+                break
+        else:
+            self.cb_device.current(0)
+        # met aussi à jour la liste de l'onglet admin si elle existe
+        if hasattr(self, "cb_admin_device"):
+            self.cb_admin_device["values"] = names
+
+    def _selected_device(self):
+        k = self.cb_device.current()
+        if k < 0 or not hasattr(self, "_device_map"):
+            return None
+        return self._device_map[k]
+
+    # --- push-to-talk -----------------------------------------------------
+    def _ptt_press(self, _event=None):
+        dev = self._selected_device()
+        if dev != self.cfg.get("input_device"):
+            self.cfg["input_device"] = dev
+            save_config(self.cfg)
+        if not self.hub or not self.hub.is_downloaded(MODELS["cohere"]["repo"]):
+            messagebox.showwarning(
+                "Modèle absent",
+                "Le modèle Cohere nano n'est pas encore téléchargé.\n"
+                "Ouvrez l'onglet « Administration générale » et lancez "
+                "le téléchargement.")
+            return
+        try:
+            self.recorder = Recorder(dev)
+            self.recorder.start()
+            self.btn_ptt.config(text="🔴 J'écoute... (relâchez pour "
+                                     "transcrire)", bg="#7f1d1d")
+            self.lbl_status.config(text="Enregistrement en cours...")
+        except Exception as e:
+            self.lbl_status.config(text=f"Erreur micro : {e}")
+
+    def _ptt_release(self, _event=None):
+        if not hasattr(self, "recorder") or self.recorder is None:
+            return
+        audio = self.recorder.stop()
+        self.recorder = None
+        self.btn_ptt.config(text="⏳ Transcription...", bg="#b5651d")
+        self.lbl_status.config(text="Transcription en cours...")
+
+        def work():
+            try:
+                dur = len(audio) / SAMPLE_RATE
+                if dur < 0.3:
+                    text = ""
+                else:
+                    text = self.engines.transcribe(
+                        audio, language="fr",
+                        clean=self.cfg.get("clean_transcript", True))
+            except Exception as e:
+                def show_err():
+                    self.lbl_status.config(text=f"Erreur : {e}")
+                self._ui(show_err)
+                text = None
+            def done():
+                self.btn_ptt.config(text="🎤 MAINTENIR pour parler",
+                                   bg="#2d6a4f")
+                if text:
+                    if self.txt_dict.index("end-1c") != "1.0":
+                        self.txt_dict.insert("end", " ")
+                    self.txt_dict.insert("end", text + "\n")
+                    self.txt_dict.see("end")
+                self.lbl_status.config(
+                    text="Prêt." if text is not None else "Échec.")
+            self._ui(done)
+        self._thread(work)
+
+    def _copy_dict(self):
+        txt = self.txt_dict.get("1.0", "end").strip()
+        if txt:
+            self.clipboard_clear()
+            self.clipboard_append(txt)
+            self.lbl_status.config(text="Texte copié dans le presse-papiers.")
+
+    def _send_to_program(self):
+        """Écrit le texte dans un .txt temporaire et l'ouvre dans le
+        programme configuré (Bloc-notes, Notepad++, ...)."""
+        txt = self.txt_dict.get("1.0", "end").strip()
+        if not txt:
+            self.lbl_status.config(text="Rien à envoyer.")
+            return
+        prog = self.cfg.get("target_program", "interne")
+        try:
+            path = os.path.join(tempfile.gettempdir(), "dictee.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(txt)
+            if prog == "interne":
+                self.lbl_status.config(
+                    text="Le texte reste dans la zone interne "
+                         "(configurez un programme dans l'onglet "
+                         "Administration).")
+                return
+            if prog == "notepad":
+                subprocess.Popen(["notepad.exe", path])
+            else:
+                subprocess.Popen([prog, path])
+            self.lbl_status.config(text=f"Envoyé vers {os.path.basename(prog)}.")
+        except Exception as e:
+            self.lbl_status.config(text=f"Erreur envoi : {e}")
+
+    # ============================================================ TRADUCTION
+    def _build_translation_tab(self):
+        f = self.tab_trad
+
+        row = ttk.Frame(f)
+        row.pack(fill="x", pady=(0, 6))
+        ttk.Label(row, text="Sens :").pack(side="left")
+        self.cb_dir = ttk.Combobox(
+            row, state="readonly", width=16,
+            values=["Anglais → Français", "Français → Anglais"])
+        self.cb_dir.current(0)
+        self.cb_dir.pack(side="left", padx=6)
+        ttk.Button(row, text="Traduire",
+                   command=self._do_translate).pack(side="left", padx=6)
+        ttk.Button(row, text="⇄", width=3,
+                   command=self._swap_text).pack(side="left", padx=3)
+
+        paned = ttk.PanedWindow(f, orient="vertical")
+        paned.pack(fill="both", expand=True, pady=6)
+
+        top = ttk.Labelframe(paned, text="Texte source")
+        paned.add(top, weight=1)
+        self.txt_src = tk.Text(top, wrap="word", font=("Consolas", 11),
+                                height=6, undo=True)
+        self.txt_src.pack(fill="both", expand=True)
+
+        bot = ttk.Labelframe(paned, text="Traduction")
+        paned.add(bot, weight=1)
+        self.txt_dst = tk.Text(bot, wrap="word",
+                               font=("Consolas", 11), height=6,
+                               bg="#f6f8fa")
+        self.txt_dst.pack(fill="both", expand=True)
+
+        row = ttk.Frame(f)
+        row.pack(fill="x")
+        ttk.Button(row, text="Copier la traduction",
+                   command=lambda: (self.clipboard_clear(),
+                                    self.clipboard_append(
+                                        self.txt_dst.get("1.0", "end")
+                                        .strip()))
+                   ).pack(side="left", padx=3)
+        ttk.Button(row, text="Effacer tout",
+                   command=lambda: (self.txt_src.delete("1.0", "end"),
+                                    self.txt_dst.delete("1.0", "end"))
+                   ).pack(side="left", padx=3)
+
+    def _swap_text(self):
+        src = self.txt_src.get("1.0", "end").strip()
+        dst = self.txt_dst.get("1.0", "end").strip()
+        self.txt_src.delete("1.0", "end")
+        self.txt_src.insert("1.0", dst)
+        self.txt_dst.delete("1.0", "end")
+        self.txt_dst.insert("1.0", src)
+        self.cb_dir.current(1 - self.cb_dir.current())
+
+    def _do_translate(self):
+        text = self.txt_src.get("1.0", "end").strip()
+        if not text:
+            return
+        direction = "en-fr" if self.cb_dir.current() == 0 else "fr-en"
+        repo = MODELS["opus_enfr" if direction == "en-fr"
+                      else "opus_fren"]["repo"]
+        if not self.hub or not self.hub.is_downloaded(repo):
+            messagebox.showwarning(
+                "Modèle absent",
+                "Téléchargez d'abord Opus-MT dans l'onglet "
+                "« Administration générale ».")
+            return
+        self.btn_trad_state = ttk.Label(self.tab_trad, text="Traduction en "
+                                                            "cours...")
+        self.btn_trad_state.pack(fill="x")
+
+        def work():
+            try:
+                out = self.engines.translate(text, direction)
+            except Exception as e:
+                out = f"Erreur : {e}"
+            def done():
+                self.btn_trad_state.destroy()
+                self.txt_dst.delete("1.0", "end")
+                self.txt_dst.insert("1.0", out)
+            self._ui(done)
+        self._thread(work)
+
+    # =========================================================== ADMIN TAB
+    def _build_admin_tab(self):
+        f = self.tab_admin
+
+        # --- Emplacement des modèles ---
+        box0 = ttk.Labelframe(f, text="Emplacement des modèles IA")
+        box0.pack(fill="x", pady=6)
+        row = ttk.Frame(box0)
+        row.pack(fill="x", padx=8, pady=6)
+        ttk.Label(row, text="Dossier :").pack(side="left")
+        self.var_models_dir = tk.StringVar(
+            value=self.cfg.get("models_dir") or "")
+        ent = ttk.Entry(row, textvariable=self.var_models_dir)
+        ent.bind("<Return>", lambda e: self._apply_models_dir(
+            self.var_models_dir.get()))
+        ent.bind("<FocusOut>", lambda e: self._apply_models_dir(
+            self.var_models_dir.get()))
+        ent.pack(side="left", padx=6, fill="x", expand=True)
+        ttk.Button(row, text="Parcourir...", width=12,
+                   command=self._browse_models_dir).pack(side="left",
+                                                         padx=4)
+        ttk.Label(box0, text="Ex. D:\\modeles — laissez vide pour le cache "
+                             "par défaut de Windows. Les modèles (≈1,5 Go) "
+                             "seront téléchargés et chargés depuis ce "
+                             "dossier.").pack(anchor="w", padx=8,
+                                               pady=(0, 6))
+
+        # --- Périphérique audio d'entrée ---
+        box = ttk.Labelframe(f, text="Périphérique d'entrée (microphone)")
+        box.pack(fill="x", pady=6)
+        row = ttk.Frame(box)
+        row.pack(fill="x", padx=8, pady=6)
+        ttk.Label(row, text="Micro :").pack(side="left")
+        self.cb_admin_device = ttk.Combobox(row, state="readonly", width=55)
+        self.cb_admin_device.pack(side="left", padx=6, fill="x",
+                                  expand=True)
+        self.cb_admin_device.bind("<<ComboboxSelected>>",
+                                   self._save_admin_device)
+        ttk.Button(box, text="Actualiser la liste",
+                   command=self.refresh_devices).pack(anchor="w", padx=8,
+                                                      pady=(0, 6))
+
+        # --- Programme cible ---
+        box2 = ttk.Labelframe(f, text="Programme de destination de la dictée")
+        box2.pack(fill="x", pady=6)
+        row = ttk.Frame(box2)
+        row.pack(fill="x", padx=8, pady=6)
+        ttk.Label(row, text="Programme :").pack(side="left")
+        self.cb_target = ttk.Combobox(
+            row, state="readonly", width=32,
+            values=["Zone interne (dans l'application)", "Bloc-notes (notepad.exe)"])
+        self.cb_target.pack(side="left", padx=6)
+        ttk.Button(row, text="Parcourir...", width=12,
+                   command=self._browse_target).pack(side="left", padx=4)
+        ttk.Label(box2, text="V1 : le texte dicté est écrit dans un fichier "
+                             "temporaire puis ouvert dans le programme choisi."
+                             ).pack(anchor="w", padx=8, pady=(0, 6))
+
+        # --- Modèles ---
+        box3 = ttk.Labelframe(f, text="Modèles IA locaux")
+        box3.pack(fill="both", expand=True, pady=6)
+
+        self.model_rows = {}
+        for key, m in MODELS.items():
+            r = ttk.Frame(box3)
+            r.pack(fill="x", padx=8, pady=4)
+            lbl = ttk.Label(r, text=m["label"], width=38, anchor="w")
+            lbl.pack(side="left")
+            state = ttk.Label(r, text="vérification...", foreground="#666")
+            state.pack(side="left", padx=10)
+            btn = ttk.Button(r, text="Télécharger / Mettre à jour",
+                             command=lambda k=key: self._download_model(k))
+            btn.pack(side="right")
+            self.model_rows[key] = {"state": state, "btn": btn}
+
+        r = ttk.Frame(box3)
+        r.pack(fill="x", padx=8, pady=(10, 4))
+        self.btn_update_all = ttk.Button(
+            r, text="🔄 Mettre à jour tous les modèles",
+            command=self._update_all)
+        self.btn_update_all.pack(side="left")
+        self.lbl_hub = ttk.Label(r, text="", foreground="#666")
+        self.lbl_hub.pack(side="left", padx=10)
+
+        # restaure la config programme cible
+        t = self.cfg.get("target_program", "interne")
+        if t == "notepad":
+            self.cb_target.current(1)
+        elif t == "interne":
+            self.cb_target.current(0)
+        else:
+            self.cb_target["values"] = list(self.cb_target["values"]) + [t]
+            self.cb_target.set(t)
+
+        self._thread(self._check_all_models)
+
+    # --- admin callbacks ---------------------------------------------------
+    def _browse_models_dir(self):
+        d = filedialog.askdirectory(
+            title="Choisir le dossier des modèles")
+        if d:
+            self.var_models_dir.set(d)
+            self._apply_models_dir(d)
+
+    def _apply_models_dir(self, d):
+        """Sauvegarde le dossier des modèles et recharge le hub."""
+        d = d.strip() or None
+        if self.cfg.get("models_dir") == d:
+            return
+        self.cfg["models_dir"] = d
+        save_config(self.cfg)
+        try:
+            self.hub = ModelHub(d)
+        except Exception:
+            self.hub = None
+        # les modèles déjà chargés en RAM restent valides ; les prochains
+        # chargements utiliseront le nouveau dossier.
+        self._thread(self._check_all_models)
+
+    def _save_admin_device(self, _e=None):
+        k = self.cb_admin_device.current()
+        if hasattr(self, "_device_map") and 0 <= k < len(self._device_map):
+            self.cfg["input_device"] = self._device_map[k]
+            save_config(self.cfg)
+
+    def _browse_target(self):
+        p = filedialog.askopenfilename(
+            title="Choisir le programme (exe)",
+            filetypes=[("Programme", "*.exe"), ("Tous les fichiers", "*.*")])
+        if p:
+            self.cfg["target_program"] = p
+            save_config(self.cfg)
+            vals = list(self.cb_target["values"])
+            if p not in vals:
+                vals.append(p)
+            self.cb_target["values"] = vals
+            self.cb_target.set(p)
+
+    def _check_all_models(self):
+        for key, m in MODELS.items():
+            def work(k=key):
+                ok = self.hub and self.hub.is_downloaded(m_repo(k))
+                def done():
+                    st = self.model_rows[k]["state"]
+                    st.config(text="✔ installé" if ok else "— non installé",
+                              foreground="#2d6a4f" if ok else "#999")
+                self._ui(done)
+            if self.hub:
+                self._thread(work)
+
+    def _download_model(self, key):
+        repo = MODELS[key]["repo"]
+        row = self.model_rows[key]
+        row["state"].config(text="téléchargement...", foreground="#b5651d")
+        row["btn"].config(state="disabled")
+        self.lbl_hub.config(text="")
+
+        def work():
+            err = None
+            try:
+                self.hub.download(repo)
+            except Exception as e:
+                err = e
+            def done():
+                row["btn"].config(state="normal")
+                if err:
+                    row["state"].config(text=f"✖ erreur",
+                                        foreground="#b00020")
+                    self.lbl_hub.config(text=str(err)[:120])
+                else:
+                    row["state"].config(text="✔ installé (à jour)",
+                                        foreground="#2d6a4f")
+            self._ui(done)
+        self._thread(work)
+
+    def _update_all(self):
+        if not self.hub:
+            return
+        self.btn_update_all.config(state="disabled")
+        self.lbl_hub.config(text="Vérification des mises à jour...")
+        repos = [(k, m["repo"]) for k, m in MODELS.items()]
+
+        def work():
+            msgs = []
+            for k, repo in repos:
+                try:
+                    local = self.hub.local_version(repo)
+                    remote = self.hub.remote_version(repo)
+                    if local != remote:
+                        self.hub.download(repo)
+                        msgs.append(f"{MODELS[k]['label']} : mis à jour")
+                    else:
+                        msgs.append(f"{MODELS[k]['label']} : à jour")
+                except Exception as e:
+                    msgs.append(f"{MODELS[k]['label']} : erreur {e}")
+            def done():
+                self.btn_update_all.config(state="normal")
+                self.lbl_hub.config(text=" · ".join(msgs)[:300])
+                self._check_all_models()
+            self._ui(done)
+        self._thread(work)
+
+    # ------------------------------------------------------------------ fin
+    def _on_close(self):
+        save_config(self.cfg)
+        self.destroy()
+
+
+def m_repo(key):
+    return MODELS[key]["repo"]
+
+
+if __name__ == "__main__":
+    app = App()
+    app.mainloop()

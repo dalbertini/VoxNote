@@ -1,0 +1,27 @@
+# Changelog — VoxNote
+
+Toutes les versions notables sont documentées ici.
+Format : [SemVer](https://semver.org/lang/fr/).
+
+## [Non publié]
+
+### Prévu
+- Raccourcis clavier globaux (à configurer dans l'onglet Administration)
+- Envoi direct du texte dicté dans la fenêtre active (SendInput)
+
+## [0.1.0] — 24 décembre 2026
+
+### Ajouté
+- Onglet **Dictée** : push-to-talk (maintenir le bouton, parler, relâcher),
+  transcription locale via Cohere Transcribe 2 Nano, français, mode
+  « clean » retirant hésitations et répétitions, zone de texte interne,
+  copie presse-papiers, envoi vers programme externe.
+- Onglet **Traduction** : EN→FR et FR→EN via Opus-MT (Helsinki-NLP),
+  bouton d'inversion du sens, traduction en tâche de fond.
+- Onglet **Administration générale** : choix du périphérique audio
+  d'entrée, programme de destination (interne / Bloc-notes / exe au choix),
+  emplacement des modèles sur le disque de votre choix, téléchargement et
+  mise à jour des modèles (individuels + bouton global via comparaison
+  des sha Hugging Face).
+- Configuration persistée dans `config.json` (exclu du dépôt).
+- Fichier unique `voxnote.py`, licence code MIT.
