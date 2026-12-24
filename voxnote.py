@@ -60,6 +60,13 @@ def _install_kernels_stub():
             return _unavailable
 
     sys.modules["kernels"] = _KernelsStub("kernels")
+    # transformers appelle importlib.util.find_spec("kernels") :
+    # un module sans __spec__ valide lève « kernels.__spec__ is None ».
+    import importlib.machinery
+    stub = sys.modules["kernels"]
+    spec = importlib.machinery.ModuleSpec("kernels", loader=None)
+    stub.__spec__ = spec
+    spec.loader_state = None
 
 
 _install_kernels_stub()

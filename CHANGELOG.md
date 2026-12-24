@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.8] — 24 décembre 2026
+
+### Corrigé
+- Exe : le stub `kernels` reçoit une `__spec__` valide
+  (importlib.util.find_spec exige sinon « kernels.__spec__ is None »).
+  torch se charge désormais jusqu'au bout dans l'exe.
+
 ## [0.2.7] — 24 décembre 2026
 
 ### Corrigé
