@@ -53,11 +53,12 @@ def _install_kernels_stub():
 
     class _KernelsStub(types.ModuleType):
         def __getattr__(self, name):
-            def _unavailable(*args, **kwargs):
-                raise RuntimeError(
-                    "Fonction « kernels » du Hub indisponible dans "
-                    "l'exécutable (non nécessaire pour VoxNote).")
-            return _unavailable
+            def _stub_func(*args, **kwargs):
+                # Decorateur/comme appel : rend l'objet decore inchangé.
+                def _passthrough(obj):
+                    return obj
+                return _passthrough
+            return _stub_func
 
     sys.modules["kernels"] = _KernelsStub("kernels")
     # transformers appelle importlib.util.find_spec("kernels") :

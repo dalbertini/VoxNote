@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.9] — 24 décembre 2026
+
+### Corrigé
+- Exe : le stub `kernels` renvoie désormais un décorateur transparent
+  (au lieu de lever une exception). `transformers` l'utilise comme
+  décorateur sur ses activations
+  (`@use_kernel_forward_from_hub("GeluTanh")`).
+
 ## [0.2.8] — 24 décembre 2026
 
 ### Corrigé
