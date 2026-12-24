@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.3] — 24 décembre 2026
+
+### Corrigé
+- `build.bat` : embarque `kernels` (le binaire Rust `_rust.pyd` manquait
+  dans l'exe → « DLL load failed » à la dictée) et tous les sous-modules
+  `transformers` (modèles chargés dynamiquement : Cohere ASR, Marian).
+
 ## [0.2.2] — 24 décembre 2026
 
 ### Ajouté
