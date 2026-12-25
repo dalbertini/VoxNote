@@ -356,9 +356,14 @@ class Engines:
         self._lock = threading.Lock()
 
     def _hf(self):
-        """Kwargs de chargement (dossier modèles personnalisé)."""
+        """Kwargs de chargement (dossier modèles personnalisé).
+        use_kernels=False : pas de noyaux Hub (GPU) → évite les
+        avertissements « No kernel mapping found » sur CPU."""
         d = self._cfg.get("models_dir")
-        return {"cache_dir": d} if d else {}
+        k = {"use_kernels": False}
+        if d:
+            k["cache_dir"] = d
+        return k
 
     # ---- transcription -------------------------------------------------
     def load_stt(self):
@@ -370,8 +375,7 @@ class Engines:
             from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
             _patch_transformers_kernel_mapping()
             repo = MODELS["cohere"]["repo"]
-            processor = AutoProcessor.from_pretrained(repo, **self._hf())
-            # float32 : les poids BFloat16 par défaut font échouer la
+            processor = AutoProcessor.from_pretrained(repo, **self._hf())            # float32 : les poids BFloat16 par défaut font échouer la
             # convolution sur CPU (type d'entrée != type des biais).
             model = AutoModelForSpeechSeq2Seq.from_pretrained(
                 repo, dtype=torch.float32, **self._hf())

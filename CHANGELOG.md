@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.15] — 25 décembre 2026
+
+### Corrigé
+- `use_kernels=False` au chargement des modèles : coupe à la racine la
+  recherche de noyaux Hub (GPU uniquement), source des avertissements
+  « No kernel mapping found » répétés sur chaque couche en CPU.
+
 ## [0.2.14] — 25 décembre 2026
 
 ### Modifié
