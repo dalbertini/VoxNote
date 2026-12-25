@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.14] — 25 décembre 2026
+
+### Modifié
+- Supprime l'avertissement répété « No kernel mapping found for layer
+  RMSNorm/GeLU... » : couches sans noyau Hub = implémentation PyTorch
+  normale, comportement voulu, console désormais propre.
+
 ## [0.2.13] — 24 décembre 2026
 
 ### Corrigé

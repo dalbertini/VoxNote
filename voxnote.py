@@ -194,6 +194,19 @@ def _patch_transformers_kernel_mapping():
     _hk.register_kernel_mapping_transformers = lambda: None
     _hk.get_kernel_mapping_transformers = lambda: {}
     _hk._voxnote_patched = True
+    # Les couches sans noyau Hub affichent un avertissement verbeux
+    # (« No kernel mapping found for layer ... Defaulting to original
+    # forward implementation ») : c'est le comportement voulu, on le
+    # supprime pour garder une console propre.
+    import logging
+
+    class _NoKernelMappingFilter(logging.Filter):
+        def filter(self, record):
+            return "No kernel mapping found" not in record.getMessage()
+
+    _lg = logging.getLogger("transformers")
+    if not any(isinstance(f, _NoKernelMappingFilter) for f in _lg.filters):
+        _lg.addFilter(_NoKernelMappingFilter)
 
 
 import sys
