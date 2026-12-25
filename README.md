@@ -54,12 +54,14 @@ aucune télémétrie.
 
 ```bash
 pip install pyinstaller
-pyinstaller --onefile --noconsole --name VoxNote voxnote.py
+build.bat
 ```
 
-L'exécutable `dist/VoxNote.exe` s'exécute sans installation Python.
-Attention : l'embarquement de PyTorch rend l'exe volumineux
-(~1,5-2 Go). Placez-le dans le dossier de votre choix ; la
+Le script `build.bat` appelle PyInstaller avec les options nécessaires
+(`--collect-all kernels --collect-all transformers` + embarquement de
+`python3.dll`), sans lesquelles l'exécutable plante au chargement des
+modèles. L'exécutable `dist/VoxNote.exe` (~250 Mo) fonctionne sans
+installation Python. Placez-le dans le dossier de votre choix ; la
 configuration (`config.json`) se crée à côté de lui.
 
 ## Licences
