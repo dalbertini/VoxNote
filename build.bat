@@ -12,6 +12,8 @@ rem                         (Cohere ASR, Marian/Opus-MT, etc.)
 rem --add-binary python3.dll : les extensions Rust (PyO3, ex. kernels._rust)
 rem                         se lient a l'API stable python3.dll que
 rem                         PyInstaller n'inclut PAS par defaut.
+rem --icon/--add-data logo.ico : icone de l'exe et de la fenetre
+rem                         (generer logo.ico avec : python make_icon.py)
 set PYDIR=%LOCALAPPDATA%\Programs\Python\Python315
 if not exist "%PYDIR%\python3.dll" (
   for /f "delims=" %%i in ('python -c "import sys,os;print(os.path.dirname(sys.executable))"') do set PYDIR=%%i
@@ -20,6 +22,8 @@ pyinstaller --onefile --noconsole --name VoxNote ^
   --collect-all kernels ^
   --collect-all transformers ^
   --add-binary "%PYDIR%\python3.dll;." ^
+  --icon=logo.ico ^
+  --add-data "logo.ico;." ^
   voxnote.py || goto :err
 echo.
 echo === Termine ! Executable : dist\VoxNote.exe ===

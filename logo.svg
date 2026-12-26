@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#52b788"/>
+      <stop offset="0.55" stop-color="#2d6a4f"/>
+      <stop offset="1" stop-color="#1b4332"/>
+    </linearGradient>
+  </defs>
+  <!-- badge à coins arrondis, fond transparent autour -->
+  <rect x="2" y="2" width="44" height="44" rx="11" fill="url(#g)"/>
+  <!-- ondes sonores -->
+  <g stroke="#ffffff" fill="none" stroke-linecap="round">
+    <path d="M17.6 10.6 A 9 9 0 0 0 17.6 23.4" stroke-width="1.6" opacity="0.55"/>
+    <path d="M15.1 8.1 A 12.6 12.6 0 0 0 15.1 25.9" stroke-width="1.6" opacity="0.28"/>
+    <path d="M30.4 10.6 A 9 9 0 0 1 30.4 23.4" stroke-width="1.6" opacity="0.55"/>
+    <path d="M32.9 8.1 A 12.6 12.6 0 0 1 32.9 25.9" stroke-width="1.6" opacity="0.28"/>
+  </g>
+  <!-- microphone -->
+  <g stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none">
+    <path d="M14.5 18.5 a 9.5 9.5 0 0 0 19 0"/>
+    <line x1="24" y1="28.5" x2="24" y2="33.5"/>
+    <line x1="19.5" y1="35.5" x2="28.5" y2="35.5"/>
+  </g>
+  <rect x="20.5" y="10.5" width="7" height="14" rx="3.5" fill="#ffffff"/>
+</svg>

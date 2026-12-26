@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.1] — 26 décembre 2026
+
+### Ajouté
+- Logo VoxNote (variante « bulle de dictée ») : logo.svg vectoriel,
+  make_icon.py qui génère logo_48.png, logo_256.png et logo.ico
+  (multi-tailles) via Pillow ; icône de la fenêtre Tkinter et de
+  l'exécutable PyInstaller (--icon dans build.bat).
+
 ## [0.3.0] — 26 décembre 2026
 
 ### Ajouté

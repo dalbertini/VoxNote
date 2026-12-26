@@ -227,6 +227,20 @@ GITHUB_URL = "https://github.com/dalbertini/VoxNote"
 RELEASES_API = GITHUB_URL.replace("github.com", "api.github.com") + \
     "/repos/dalbertini/VoxNote/releases/latest"
 
+
+def _resource(name):
+    """Cherche une ressource : à côté du programme, puis dans l'exe
+    PyInstaller (dossier temporaire _MEIPASS)."""
+    p = os.path.join(APP_DIR, name)
+    if os.path.exists(p):
+        return p
+    meip = getattr(sys, "_MEIPASS", None)
+    if meip:
+        p2 = os.path.join(meip, name)
+        if os.path.exists(p2):
+            return p2
+    return None
+
 # --------------------------------------------------------------------------
 # Définition des modèles gérés
 # --------------------------------------------------------------------------
@@ -503,6 +517,12 @@ class App(tk.Tk):
         self.title("VoxNote — dictée & traduction locales")
         self.geometry("880x640")
         self.minsize(720, 520)
+        try:
+            ico = _resource("logo.ico")
+            if ico:
+                self.iconbitmap(ico)
+        except Exception:
+            pass
 
         self.cfg = load_config()
         self.engines = Engines(self.cfg)
