@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.5] — 26 décembre 2026
+
+### Modifié
+- Bouton « Mettre à jour tous les modèles » renommé « Vérifier les
+  mises à jour » (plus fidèle : il vérifie, et met à jour si besoin).
+- Le message d'état des modèles s'enroule désormais sur plusieurs
+  lignes au lieu d'être tronqué au bord de la fenêtre.
+
 ## [0.3.4] — 26 décembre 2026
 
 ### Corrigé

@@ -1023,11 +1023,14 @@ class App(tk.Tk):
         r = ttk.Frame(box3)
         r.pack(fill="x", padx=8, pady=(10, 4))
         self.btn_update_all = ttk.Button(
-            r, text="🔄 Mettre à jour tous les modèles",
+            r, text="🔄 Vérifier les mises à jour",
             command=self._update_all)
         self.btn_update_all.pack(side="left")
-        self.lbl_hub = ttk.Label(r, text="", foreground="#666")
-        self.lbl_hub.pack(side="left", padx=10)
+        # wraplength : le message d'état s'enroule au lieu d'être
+        # tronqué au bord droit de la fenêtre
+        self.lbl_hub = ttk.Label(r, text="", foreground="#666",
+                                 wraplength=640, justify="left")
+        self.lbl_hub.pack(side="left", padx=10, fill="x", expand=True)
 
         # restaure la config programme cible
         t = self.cfg.get("target_program", "interne")
