@@ -1136,6 +1136,15 @@ class App(tk.Tk):
         import tkinter.font as tkfont
         f = self.tab_about
 
+        # logo en grand (référence gardée pour éviter le garbage collector)
+        png = _resource("logo_256.png")
+        if png:
+            try:
+                self._logo_img = tk.PhotoImage(file=png)
+                ttk.Label(f, image=self._logo_img).pack(pady=(6, 0))
+            except Exception:
+                pass
+
         big = tkfont.Font(family="Segoe UI", size=16, weight="bold")
         ttk.Label(f, text="VoxNote", font=big).pack(pady=(10, 2))
         ttk.Label(f, text=f"Version {APP_VERSION}").pack()

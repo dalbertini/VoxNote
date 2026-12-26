@@ -3,6 +3,11 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.2] — 26 décembre 2026
+
+### Ajouté
+- Onglet « À propos » : le logo s'affiche en grand au sommet.
+
 ## [0.3.1] — 26 décembre 2026
 
 ### Ajouté
