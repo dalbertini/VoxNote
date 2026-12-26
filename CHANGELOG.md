@@ -3,6 +3,15 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.4] — 26 décembre 2026
+
+### Corrigé
+- exe : « Mettre à jour tous les modèles » plantait avec « 'NoneType'
+  object has no attribute 'write' » — dans l'exe --noconsole,
+  sys.stdout/stderr valent None et la barre de progression de
+  huggingface_hub ne peut pas écrire. Les flux manquants sont
+  désormais redirigés vers voxnote.log.
+
 ## [0.3.3] — 26 décembre 2026
 
 ### Corrigé

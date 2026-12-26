@@ -217,6 +217,49 @@ import subprocess
 import tempfile
 import queue
 
+
+def _fix_noconsole_streams():
+    """Dans l'exe PyInstaller --noconsole, sys.stdout/stderr valent
+    None. Les bibliothèques qui écrivent dessus (barre de progression
+    de huggingface_hub, avertissements, etc.) plantent alors avec
+    « 'NoneType' object has no attribute 'write' ». On redirige les
+    flux manquants vers voxnote.log, plus utile qu'un silence total."""
+    import io
+    missing = []
+    if sys.stdout is None:
+        missing.append(("stdout", "stdout"))
+    if sys.stderr is None:
+        missing.append(("stderr", "stderr"))
+    if not missing:
+        return
+    try:
+        log = open(os.path.join(APP_DIR, "voxnote.log"), "a",
+                   encoding="utf-8", buffering=1)
+    except Exception:
+        log = io.StringIO()
+
+    class _LogWriter:
+        def __init__(self, tag, stream):
+            self._tag, self._s = tag, stream
+
+        def write(self, s):
+            self._s.write(s)
+
+        def flush(self):
+            try:
+                self._s.flush()
+            except Exception:
+                pass
+
+        def isatty(self):
+            return False
+
+    for attr, tag in missing:
+        setattr(sys, attr, _LogWriter(tag, log))
+
+
+_fix_noconsole_streams()
+
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
