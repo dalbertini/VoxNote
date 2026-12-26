@@ -24,6 +24,8 @@ pyinstaller --onefile --noconsole --name VoxNote ^
   --add-binary "%PYDIR%\python3.dll;." ^
   --icon=logo.ico ^
   --add-data "logo.ico;." ^
+  --add-data "logo_256.png;." ^
+  --add-data "VERSION;." ^
   voxnote.py || goto :err
 echo.
 echo === Termine ! Executable : dist\VoxNote.exe ===

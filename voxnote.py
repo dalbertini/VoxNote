@@ -222,7 +222,6 @@ from tkinter import ttk, messagebox, filedialog
 
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
-APP_VERSION = "0.3.0"
 GITHUB_URL = "https://github.com/dalbertini/VoxNote"
 RELEASES_API = GITHUB_URL.replace("github.com", "api.github.com") + \
     "/repos/dalbertini/VoxNote/releases/latest"
@@ -240,6 +239,24 @@ def _resource(name):
         if os.path.exists(p2):
             return p2
     return None
+
+
+def _app_version():
+    """Version lue depuis le fichier VERSION (source unique de vérité,
+    embarqué dans l'exe). Repli si le fichier est absent."""
+    p = _resource("VERSION")
+    if p:
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                v = f.read().strip()
+            if v:
+                return v
+        except Exception:
+            pass
+    return "0.3.2"
+
+
+APP_VERSION = _app_version()
 
 # --------------------------------------------------------------------------
 # Définition des modèles gérés

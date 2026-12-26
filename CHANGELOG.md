@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.3] — 26 décembre 2026
+
+### Corrigé
+- La version affichée dans « À propos » était figée en 0.3.0 : elle
+  est désormais lue depuis le fichier VERSION (source unique de
+  vérité), embarqué dans l'exe PyInstaller.
+
 ## [0.3.2] — 26 décembre 2026
 
 ### Ajouté
