@@ -12,6 +12,8 @@ Onglets :
   3. Administration    : choix du périphérique audio d'entrée,
                          téléchargement et mise à jour des modèles
                          (individuels ou bouton global), état en direct.
+  4. À propos         : version, licences, lien GitHub, vérification
+                         automatique de mise à jour au démarrage.
 
 Installation (une seule fois) :
     pip install torch transformers huggingface_hub sounddevice numpy
@@ -220,6 +222,10 @@ from tkinter import ttk, messagebox, filedialog
 
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
+APP_VERSION = "0.3.0"
+GITHUB_URL = "https://github.com/dalbertini/VoxNote"
+RELEASES_API = GITHUB_URL.replace("github.com", "api.github.com") + \
+    "/repos/dalbertini/VoxNote/releases/latest"
 
 # --------------------------------------------------------------------------
 # Définition des modèles gérés
@@ -375,7 +381,8 @@ class Engines:
             from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
             _patch_transformers_kernel_mapping()
             repo = MODELS["cohere"]["repo"]
-            processor = AutoProcessor.from_pretrained(repo, **self._hf())            # float32 : les poids BFloat16 par défaut font échouer la
+            processor = AutoProcessor.from_pretrained(repo, **self._hf())
+            # float32 : les poids BFloat16 par défaut font échouer la
             # convolution sur CPU (type d'entrée != type des biais).
             model = AutoModelForSpeechSeq2Seq.from_pretrained(
                 repo, dtype=torch.float32, **self._hf())
@@ -508,6 +515,8 @@ class App(tk.Tk):
         self._build_dictation_tab()
         self._build_translation_tab()
         self._build_admin_tab()
+        self._build_about_tab()
+        self._thread(self._check_update)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     # ---------------------------------------------------------------- utils
@@ -532,9 +541,11 @@ class App(tk.Tk):
         self.tab_dict = ttk.Frame(self.notebook, padding=10)
         self.tab_trad = ttk.Frame(self.notebook, padding=10)
         self.tab_admin = ttk.Frame(self.notebook, padding=10)
+        self.tab_about = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(self.tab_dict, text="  Dictée  ")
         self.notebook.add(self.tab_trad, text="  Traduction  ")
         self.notebook.add(self.tab_admin, text="  Administration générale  ")
+        self.notebook.add(self.tab_about, text="  À propos  ")
 
     # ================================================================ DICTÉE
     def _build_dictation_tab(self):
@@ -587,9 +598,18 @@ class App(tk.Tk):
         self.refresh_devices()
 
     def refresh_devices(self):
-        """Liste les micros disponibles et restaure la sélection."""
+        """Liste les micros disponibles et restaure la sélection.
+        PortAudio n'énumère les périphériques qu'à l'initialisation du
+        processus : sans réinitialisation, un micro branché après le
+        lancement de VoxNote n'apparaît jamais. On force donc un cycle
+        terminate/initialize avant chaque scan."""
         try:
             import sounddevice as sd
+            try:
+                sd._terminate()
+                sd._initialize()
+            except Exception:
+                pass
             devices = sd.query_devices()
             inputs = [(i, d["name"]) for i, d in enumerate(devices)
                       if d.get("max_input_channels", 0) > 0]
@@ -749,7 +769,9 @@ class App(tk.Tk):
         self.cb_dir = ttk.Combobox(
             row, state="readonly", width=16,
             values=["Anglais → Français", "Français → Anglais"])
-        self.cb_dir.current(0)
+        # FR→EN par défaut (mémorisé dans config.json)
+        self.cb_dir.current(self.cfg.get("trad_direction", 1))
+        self.cb_dir.bind("<<ComboboxSelected>>", self._save_direction)
         self.cb_dir.pack(side="left", padx=6)
         ttk.Button(row, text="Traduire",
                    command=self._do_translate).pack(side="left", padx=6)
@@ -784,6 +806,10 @@ class App(tk.Tk):
                    command=lambda: (self.txt_src.delete("1.0", "end"),
                                     self.txt_dst.delete("1.0", "end"))
                    ).pack(side="left", padx=3)
+
+    def _save_direction(self, _e=None):
+        self.cfg["trad_direction"] = self.cb_dir.current()
+        save_config(self.cfg)
 
     def _swap_text(self):
         src = self.txt_src.get("1.0", "end").strip()
@@ -1084,6 +1110,80 @@ class App(tk.Tk):
                 self._check_all_models()
             self._ui(done)
         self._thread(work)
+
+    # ============================================================ À PROPOS
+    def _build_about_tab(self):
+        import tkinter.font as tkfont
+        f = self.tab_about
+
+        big = tkfont.Font(family="Segoe UI", size=16, weight="bold")
+        ttk.Label(f, text="VoxNote", font=big).pack(pady=(10, 2))
+        ttk.Label(f, text=f"Version {APP_VERSION}").pack()
+        self.lbl_update = ttk.Label(f, text="Recherche de mise à jour...",
+                                    foreground="#666")
+        self.lbl_update.pack(pady=2)
+        ttk.Button(f, text="Ouvrir la page GitHub",
+                   command=self._open_github).pack(pady=6)
+
+        box = ttk.Labelframe(f, text="Licences")
+        box.pack(fill="x", pady=10)
+        for line in (
+            "Code : MIT",
+            "Cohere Transcribe 2 Nano (dictée) : Apache 2.0",
+            "Opus-MT en-fr / fr-en (Helsinki-NLP) : CC BY 4.0",
+        ):
+            ttk.Label(box, text=line).pack(anchor="w", padx=10, pady=2)
+
+        ttk.Label(f, foreground="#666",
+                  text="Dictée et traduction 100 % locales — aucune donnée "
+                       "ne quitte votre machine.").pack(pady=6)
+        ttk.Label(f, foreground="#888",
+                  text="Fabriqué avec amour par David Albertini "
+                       "et Vibe (Mistral) 🎄").pack(pady=(0, 4))
+
+    def _open_github(self):
+        import webbrowser
+        webbrowser.open(GITHUB_URL)
+
+    def _check_update(self):
+        """Compare APP_VERSION à la dernière release GitHub (dans un
+        thread, jamais bloquant). Propose la page de téléchargement."""
+        import json as _json
+        import urllib.request
+        try:
+            req = urllib.request.Request(
+                RELEASES_API,
+                headers={"User-Agent": f"VoxNote/{APP_VERSION}"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                info = _json.loads(r.read().decode("utf-8"))
+            latest = (info.get("tag_name") or "").lstrip("v")
+            cur = APP_VERSION.lstrip("v")
+            def newer(a, b):
+                pa = [int(x) for x in a.split(".") if x.isdigit()]
+                pb = [int(x) for x in b.split(".") if x.isdigit()]
+                return pa > pb
+            update = bool(latest) and newer(latest, cur)
+        except Exception:
+            update = None
+
+        def done():
+            if update is None:
+                self.lbl_update.config(
+                    text="Vérification de mise à jour indisponible (hors "
+                         "ligne ?)", foreground="#999")
+            elif update:
+                self.lbl_update.config(
+                    text=f"🆕 Version {latest} disponible !",
+                    foreground="#b5651d")
+                if messagebox.askyesno(
+                        "Mise à jour",
+                        f"Une nouvelle version de VoxNote est disponible "
+                        f"(v{latest}).\n\nOuvrir la page de téléchargement ?"):
+                    self._open_github()
+            else:
+                self.lbl_update.config(text="✔ VoxNote est à jour",
+                                       foreground="#2d6a4f")
+        self._ui(done)
 
     # ------------------------------------------------------------------ fin
     def _on_close(self):

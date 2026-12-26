@@ -3,6 +3,21 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.0] — 26 décembre 2026
+
+### Ajouté
+- Onglet « À propos » : version, lien GitHub, licences, vérification
+  automatique de mise à jour au démarrage (comparaison avec la dernière
+  release GitHub, proposition d'ouvrir la page de téléchargement).
+- Traduction : le sens choisi est mémorisé dans config.json.
+
+### Modifié
+- Traduction : FR→EN par défaut au premier lancement.
+- Périphériques : la liste des micros détecte désormais les
+  périphériques branchés après le lancement (réinitialisation PortAudio
+  avant chaque scan — PortAudio n'énumère qu'au démarrage du
+  processus, d'où les rafraichissements sans effet).
+
 ## [0.2.15] — 25 décembre 2026
 
 ### Corrigé
