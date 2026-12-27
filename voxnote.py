@@ -354,6 +354,7 @@ def load_config():
         "models_dir": None,            # dossier des modèles (ex: D:\modeles)
         "hotkey_dict": "ctrl+alt+d",   # raccourci global dictée (bascule)
         "theme": "light",              # "light" | "dark"
+        "minimize_to_tray": True,      # croix = systray au lieu de quitter
     }
     if os.path.exists(CONFIG_PATH):
         try:
@@ -622,6 +623,22 @@ class App(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     # ---------------------------------------------------------------- thème
+    def _save_tray_pref(self):
+        """Mémorise la préférence « réduire vers le systray »."""
+        self.cfg["minimize_to_tray"] = bool(self.var_tray.get())
+        save_config(self.cfg)
+        if not self.cfg["minimize_to_tray"]:
+            # option désactivée : on arrête l'icône du tray si présente
+            ic = getattr(self, "_tray_icon", None)
+            if ic is not None:
+                try:
+                    ic.stop()
+                except Exception:
+                    pass
+                self._tray_icon = None
+                if not self.winfo_viewable():
+                    self.deiconify()
+
     def _toggle_theme(self):
         cur = self.cfg.get("theme", "light")
         new = "dark" if cur == "light" else "light"
@@ -703,15 +720,25 @@ class App(tk.Tk):
             style.theme_use("clam")
         except Exception:
             pass
-        # Barre supérieure : bouton lune/soleil à droite
-        header = ttk.Frame(self)
-        header.pack(fill="x", padx=8, pady=(8, 0))
-        self.btn_theme = ttk.Button(header, text="🌙", width=4,
+        # Bandeau bas : bouton lune/soleil + option systray. En bas pour
+        # ne pas consommer la hauteur utile des onglets.
+        bottom = ttk.Frame(self)
+        bottom.pack(side="bottom", fill="x", padx=8, pady=(0, 8))
+        self.btn_theme = ttk.Button(bottom, text="🌙", width=4,
                                      command=self._toggle_theme,
                                      cursor="hand2")
         self.btn_theme.pack(side="right")
+        self.var_tray = tk.BooleanVar(
+            value=bool(self.cfg.get("minimize_to_tray", True)))
+        ttk.Checkbutton(
+            bottom, text="Réduire dans la zone de notification "
+                         "à la fermeture",
+            variable=self.var_tray,
+            command=self._save_tray_pref,
+        ).pack(side="right", padx=(0, 14))
         self.notebook = ttk.Notebook(self)
-        self.notebook.pack(fill="both", expand=True, padx=8, pady=8)
+        self.notebook.pack(side="top", fill="both", expand=True,
+                           padx=8, pady=8)
 
         self.tab_dict = ttk.Frame(self.notebook, padding=10)
         self.tab_trad = ttk.Frame(self.notebook, padding=10)
@@ -1385,7 +1412,7 @@ class App(tk.Tk):
         fonctionner (raccourci global actif). Quitter via le menu du
         systray. Si pystray/PIL sont absents : comportement normal."""
         save_config(self.cfg)
-        if self._setup_tray():
+        if self.cfg.get("minimize_to_tray", True) and self._setup_tray():
             self.withdraw()
         else:
             self.destroy()

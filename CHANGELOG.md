@@ -3,6 +3,16 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.1] — 27 décembre 2026
+
+### Modifié
+- Le bouton thème et l'option systray passent dans un **bandeau en
+  bas** de la fenêtre (plus de hauteur perdue pour les onglets : le
+  statut « Vérifier les mises à jour » n'est plus tronqué).
+- Le systray est désormais **activable/désactivable** (case à cocher
+  « Réduire dans la zone de notification à la fermeture », mémorisée) :
+  décochée, la croix quitte normalement.
+
 ## [0.4.0] — 27 décembre 2026
 
 ### Ajouté
