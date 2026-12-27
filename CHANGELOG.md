@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.4] — 27 décembre 2026
+
+### Modifié
+- Onglet « À propos » : nouveau bandeau d'en-tête — logo 128 px à
+  gauche, titre/version/statut de mise à jour à droite. Les mentions
+  du bas (locale, « fabriqué avec amour ») sont de nouveau visibles
+  sans agrandir la fenêtre.
+
 ## [0.4.3] — 27 décembre 2026
 
 ### Modifié

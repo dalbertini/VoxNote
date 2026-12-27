@@ -1336,23 +1336,30 @@ class App(tk.Tk):
         import tkinter.font as tkfont
         f = self.tab_about
 
-        # logo en grand (référence gardée pour éviter le garbage collector)
+        # En-tête : logo à gauche (128 px), identité à droite — économe
+        # en hauteur, le logo ne pousse plus le reste hors écran.
+        header = ttk.Frame(f)
+        header.pack(fill="x", pady=(6, 2))
         png = _resource("logo_256.png")
         if png:
             try:
                 self._logo_img = tk.PhotoImage(file=png)
-                ttk.Label(f, image=self._logo_img).pack(pady=(6, 0))
+                self._logo_img = self._logo_img.subsample(2, 2)  # 128 px
+                ttk.Label(header, image=self._logo_img).pack(
+                    side="left", padx=(0, 14))
             except Exception:
                 pass
 
+        right = ttk.Frame(header)
+        right.pack(side="left", fill="both", expand=True, pady=6)
         big = tkfont.Font(family="Segoe UI", size=16, weight="bold")
-        ttk.Label(f, text="VoxNote", font=big).pack(pady=(10, 2))
-        ttk.Label(f, text=f"Version {APP_VERSION}").pack()
-        self.lbl_update = ttk.Label(f, text="Recherche de mise à jour...",
-                                    foreground="#666")
-        self.lbl_update.pack(pady=2)
-        ttk.Button(f, text="Ouvrir la page GitHub",
-                   command=self._open_github).pack(pady=6)
+        ttk.Label(right, text="VoxNote", font=big).pack(anchor="w")
+        ttk.Label(right, text=f"Version {APP_VERSION}").pack(anchor="w")
+        self.lbl_update = ttk.Label(
+            right, text="Recherche de mise à jour...")
+        self.lbl_update.pack(anchor="w", pady=2)
+        ttk.Button(right, text="Ouvrir la page GitHub",
+                   command=self._open_github).pack(anchor="w")
 
         box = ttk.Labelframe(f, text="Licences")
         box.pack(fill="x", pady=10)
