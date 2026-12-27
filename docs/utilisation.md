@@ -1,6 +1,6 @@
 # VoxNote — guide d'utilisation
 
-![Logo VoxNote](../logo.png)
+![Logo VoxNote](captures/logo.png)
 
 **VoxNote** est un logiciel de dictée vocale et de traduction pour
 Windows, **100 % local** : le texte, l'audio et les modèles restent
@@ -39,7 +39,7 @@ téléchargez les trois modèles (≈ 1,5 Go au total) :
 - **Cohere Transcribe 2 Nano** : la dictée (Apache 2.0)
 - **Opus-MT EN→FR** et **FR→EN** : la traduction (CC BY 4.0)
 
-![Onglet Modèles IA, thème clair](../4clair.png)
+![Onglet Modèles IA, thème clair](captures/4clair.png)
 
 Le **dossier** de téléchargement se règle en haut de l'onglet
 (ex. `E:\VoxNote Models`) ; laissez vide pour le cache par défaut de
@@ -55,7 +55,7 @@ L'onglet **Dictée** est le cœur du logiciel :
 2. **Maintenez** le gros bouton vert et parlez
 3. **Relâchez** : la transcription s'ajoute à la zone de texte
 
-![Onglet Dictée](../1.png)
+![Onglet Dictée](captures/1.png)
 
 Les boutons sous le texte permettent de **Copier** le résultat, de
 **l'Envoyer vers le programme** configuré (Bloc-notes, Notepad++...),
@@ -69,7 +69,7 @@ démarre l'enregistrement, la suivante le transcrit. Il fonctionne
 **même si VoxNote n'est pas la fenêtre active** — parfait pour
 dicter dans un autre logiciel.
 
-![Onglet Administration générale](../3.png)
+![Onglet Administration générale](captures/3.png)
 
 ## 4. La traduction
 
@@ -78,7 +78,7 @@ localement. Le bouton **⇄** échange source et traduction et inverse
 le sens. Le sens choisi (par défaut **Français → Anglais**) est
 mémorisé.
 
-![Onglet Traduction](../2.png)
+![Onglet Traduction](captures/2.png)
 
 Le bouton **→ Traduire** de l'onglet Dictée envoie directement le
 texte dicté vers ce module.
@@ -89,7 +89,7 @@ En bas de la fenêtre, le bouton **🌙 / ☀️** bascule entre thème
 clair et un thème sombre **doux** (gris ardoise, pas de noir
 profond). Le choix est mémorisé.
 
-![Onglet Modèles IA, thème sombre](../4sombre.png)
+![Onglet Modèles IA, thème sombre](captures/4sombre.png)
 
 La case **« Réduire dans la zone de notification à la fermeture »**
 change le comportement de la croix : cochée, fermer la fenêtre
@@ -105,7 +105,7 @@ GitHub — et vérifie **automatiquement** au démarrage si une nouvelle
 version est disponible sur GitHub, en proposant d'ouvrir la page de
 téléchargement.
 
-![Onglet À propos](../5.png)
+![Onglet À propos](captures/5.png)
 
 Un journal de diagnostic `voxnote.log` est écrit à côté du
 programme en cas de besoin.
