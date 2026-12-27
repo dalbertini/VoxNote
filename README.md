@@ -2,6 +2,10 @@
 
 Dictée vocale et traduction EN↔FR, **100 % locales**, pour Windows.
 
+> 📖 **[Guide d'utilisation illustré](docs/utilisation.md)** —
+> installation, dictée, traduction, thème sombre, zone de
+> notification : tout est expliqué pas à pas, avec captures d'écran.
+
 - **Dictée** : appuyez (maintenez) le bouton, parlez, relâchez — le texte
   s'écrit via [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)
   (450 M param., Apache 2.0), en français, avec retrait automatique des
@@ -15,6 +19,11 @@ Dictée vocale et traduction EN↔FR, **100 % locales**, pour Windows.
 Aucune donnée ne quitte votre machine.
 
 ## Installation
+
+> 💡 Le plus simple : téléchargez **VoxNote.exe** depuis la page
+> [Releases](https://github.com/dalbertini/VoxNote/releases) — aucune
+> installation Python nécessaire. Le détail est dans le
+> [guide d'utilisation](docs/utilisation.md).
 
 ```bash
 pip install -r requirements.txt
