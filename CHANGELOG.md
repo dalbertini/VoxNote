@@ -3,6 +3,14 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.3] — 27 décembre 2026
+
+### Modifié
+- L'emplacement des modèles IA (dossier de téléchargement) déménage
+  de l'onglet « Administration générale » vers l'onglet « Modèles
+  IA », qui devient autonome : emplacement, installation, mises à
+  jour.
+
 ## [0.4.2] — 27 décembre 2026
 
 ### Modifié

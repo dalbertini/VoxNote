@@ -10,10 +10,9 @@ Onglets :
                          ou programme externe (Bloc-notes, Notepad++...).
   2. Traduction        : EN<->FR via Opus-MT (Helsinki-NLP), local.
   3. Administration    : choix du périphérique audio d'entrée,
-                         programme de destination, raccourcis clavier,
-                         emplacement des modèles.
-  4. Modèles IA        : téléchargement et mise à jour des modèles
-                         (individuels ou bouton global), état en direct.
+                         programme de destination, raccourcis clavier.
+  4. Modèles IA        : emplacement des modèles, téléchargement et
+                         mise à jour (individuels ou bouton global).
   5. À propos         : version, licences, lien GitHub, vérification
                          automatique de mise à jour au démarrage.
 
@@ -1060,29 +1059,6 @@ class App(tk.Tk):
     def _build_admin_tab(self):
         f = self.tab_admin
 
-        # --- Emplacement des modèles ---
-        box0 = ttk.Labelframe(f, text="Emplacement des modèles IA")
-        box0.pack(fill="x", pady=6)
-        row = ttk.Frame(box0)
-        row.pack(fill="x", padx=8, pady=6)
-        ttk.Label(row, text="Dossier :").pack(side="left")
-        self.var_models_dir = tk.StringVar(
-            value=self.cfg.get("models_dir") or "")
-        ent = ttk.Entry(row, textvariable=self.var_models_dir)
-        ent.bind("<Return>", lambda e: self._apply_models_dir(
-            self.var_models_dir.get()))
-        ent.bind("<FocusOut>", lambda e: self._apply_models_dir(
-            self.var_models_dir.get()))
-        ent.pack(side="left", padx=6, fill="x", expand=True)
-        ttk.Button(row, text="Parcourir...", width=12,
-                   command=self._browse_models_dir).pack(side="left",
-                                                         padx=4)
-        ttk.Label(box0, text="Ex. D:\\modeles — laissez vide pour le cache "
-                             "par défaut de Windows. Les modèles (≈1,5 Go) "
-                             "seront téléchargés et chargés depuis ce "
-                             "dossier.").pack(anchor="w", padx=8,
-                                               pady=(0, 6))
-
         # --- Périphérique audio d'entrée ---
         box = ttk.Labelframe(f, text="Périphérique d'entrée (microphone)")
         box.pack(fill="x", pady=6)
@@ -1297,10 +1273,31 @@ class App(tk.Tk):
         f = self.tab_models
 
         ttk.Label(f, text="Modèles IA locaux — dictée et traduction "
-                          "fonctionnent entièrement sur votre machine.\n"
-                          "Le dossier de téléchargement se règle dans "
-                          "l'onglet « Administration générale »."
+                          "fonctionnent entièrement sur votre machine."
                   ).pack(anchor="w", pady=(0, 6))
+
+        # --- Emplacement des modèles ---
+        box0 = ttk.Labelframe(f, text="Emplacement des modèles IA")
+        box0.pack(fill="x", pady=6)
+        row = ttk.Frame(box0)
+        row.pack(fill="x", padx=8, pady=6)
+        ttk.Label(row, text="Dossier :").pack(side="left")
+        self.var_models_dir = tk.StringVar(
+            value=self.cfg.get("models_dir") or "")
+        ent = ttk.Entry(row, textvariable=self.var_models_dir)
+        ent.bind("<Return>", lambda e: self._apply_models_dir(
+            self.var_models_dir.get()))
+        ent.bind("<FocusOut>", lambda e: self._apply_models_dir(
+            self.var_models_dir.get()))
+        ent.pack(side="left", padx=6, fill="x", expand=True)
+        ttk.Button(row, text="Parcourir...", width=12,
+                   command=self._browse_models_dir).pack(side="left",
+                                                         padx=4)
+        ttk.Label(box0, text="Ex. D:\\modeles — laissez vide pour le cache "
+                             "par défaut de Windows. Les modèles (≈1,5 Go) "
+                             "seront téléchargés et chargés depuis ce "
+                             "dossier.").pack(anchor="w", padx=8,
+                                               pady=(0, 6))
 
         box = ttk.Labelframe(f, text="Modèles installés")
         box.pack(fill="both", expand=True)
