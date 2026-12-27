@@ -10,9 +10,11 @@ Onglets :
                          ou programme externe (Bloc-notes, Notepad++...).
   2. Traduction        : EN<->FR via Opus-MT (Helsinki-NLP), local.
   3. Administration    : choix du périphérique audio d'entrée,
-                         téléchargement et mise à jour des modèles
+                         programme de destination, raccourcis clavier,
+                         emplacement des modèles.
+  4. Modèles IA        : téléchargement et mise à jour des modèles
                          (individuels ou bouton global), état en direct.
-  4. À propos         : version, licences, lien GitHub, vérification
+  5. À propos         : version, licences, lien GitHub, vérification
                          automatique de mise à jour au démarrage.
 
 Thème clair/sombre (bouton lune/soleil en haut à droite), réduction
@@ -617,6 +619,7 @@ class App(tk.Tk):
         self._build_dictation_tab()
         self._build_translation_tab()
         self._build_admin_tab()
+        self._build_models_tab()
         self._build_about_tab()
         self._apply_theme(self.cfg.get("theme", "light"))
         self._thread(self._check_update)
@@ -743,10 +746,12 @@ class App(tk.Tk):
         self.tab_dict = ttk.Frame(self.notebook, padding=10)
         self.tab_trad = ttk.Frame(self.notebook, padding=10)
         self.tab_admin = ttk.Frame(self.notebook, padding=10)
+        self.tab_models = ttk.Frame(self.notebook, padding=10)
         self.tab_about = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(self.tab_dict, text="  Dictée  ")
         self.notebook.add(self.tab_trad, text="  Traduction  ")
         self.notebook.add(self.tab_admin, text="  Administration générale  ")
+        self.notebook.add(self.tab_models, text="  Modèles IA  ")
         self.notebook.add(self.tab_about, text="  À propos  ")
 
     # ================================================================ DICTÉE
@@ -867,7 +872,7 @@ class App(tk.Tk):
             messagebox.showwarning(
                 "Modèle absent",
                 "Le modèle Cohere nano n'est pas encore téléchargé.\n"
-                "Ouvrez l'onglet « Administration générale » et lancez "
+                "Ouvrez l'onglet « Modèles IA » et lancez "
                 "le téléchargement.")
             return
         try:
@@ -1033,7 +1038,7 @@ class App(tk.Tk):
             messagebox.showwarning(
                 "Modèle absent",
                 "Téléchargez d'abord Opus-MT dans l'onglet "
-                "« Administration générale ».")
+                "« Modèles IA ».")
             return
         self.btn_trad_state = ttk.Label(self.tab_trad, text="Traduction en "
                                                             "cours...")
@@ -1126,36 +1131,6 @@ class App(tk.Tk):
         self._muted_labels.append(self.lbl_hotkey)
         self.lbl_hotkey.pack(anchor="w", padx=8, pady=(0, 6))
 
-        # --- Modèles ---
-        box3 = ttk.Labelframe(f, text="Modèles IA locaux")
-        box3.pack(fill="both", expand=True, pady=6)
-
-        self.model_rows = {}
-        for key, m in MODELS.items():
-            r = ttk.Frame(box3)
-            r.pack(fill="x", padx=8, pady=4)
-            lbl = ttk.Label(r, text=m["label"], width=38, anchor="w")
-            lbl.pack(side="left")
-            state = ttk.Label(r, text="vérification...", foreground="#666")
-            state.pack(side="left", padx=10)
-            btn = ttk.Button(r, text="Télécharger / Mettre à jour",
-                             command=lambda k=key: self._download_model(k))
-            btn.pack(side="right")
-            self.model_rows[key] = {"state": state, "btn": btn}
-
-        r = ttk.Frame(box3)
-        r.pack(fill="x", padx=8, pady=(10, 4))
-        self.btn_update_all = ttk.Button(
-            r, text="🔄 Vérifier les mises à jour",
-            command=self._update_all)
-        self.btn_update_all.pack(side="left")
-        # wraplength : le message d'état s'enroule au lieu d'être
-        # tronqué au bord droit de la fenêtre
-        self.lbl_hub = ttk.Label(r, text="",
-                                 wraplength=640, justify="left")
-        self._muted_labels.append(self.lbl_hub)
-        self.lbl_hub.pack(side="left", padx=10, fill="x", expand=True)
-
         # restaure la config programme cible
         t = self.cfg.get("target_program", "interne")
         if t == "notepad":
@@ -1166,7 +1141,6 @@ class App(tk.Tk):
             self.cb_target["values"] = list(self.cb_target["values"]) + [t]
             self.cb_target.set(t)
 
-        self._thread(self._check_all_models)
         # raccourci global au démarrage
         self._register_hotkey(self.cfg.get("hotkey_dict"))
 
@@ -1317,6 +1291,48 @@ class App(tk.Tk):
                 self._check_all_models()
             self._ui(done)
         self._thread(work)
+
+    # ============================================================ MODÈLES IA
+    def _build_models_tab(self):
+        f = self.tab_models
+
+        ttk.Label(f, text="Modèles IA locaux — dictée et traduction "
+                          "fonctionnent entièrement sur votre machine.\n"
+                          "Le dossier de téléchargement se règle dans "
+                          "l'onglet « Administration générale »."
+                  ).pack(anchor="w", pady=(0, 6))
+
+        box = ttk.Labelframe(f, text="Modèles installés")
+        box.pack(fill="both", expand=True)
+
+        self.model_rows = {}
+        for key, m in MODELS.items():
+            r = ttk.Frame(box)
+            r.pack(fill="x", padx=8, pady=4)
+            lbl = ttk.Label(r, text=m["label"], width=38, anchor="w")
+            lbl.pack(side="left")
+            state = ttk.Label(r, text="vérification...")
+            self._muted_labels.append(state)
+            state.pack(side="left", padx=10)
+            btn = ttk.Button(r, text="Télécharger / Mettre à jour",
+                             command=lambda k=key: self._download_model(k))
+            btn.pack(side="right")
+            self.model_rows[key] = {"state": state, "btn": btn}
+
+        r = ttk.Frame(box)
+        r.pack(fill="x", padx=8, pady=(10, 4))
+        self.btn_update_all = ttk.Button(
+            r, text="🔄 Vérifier les mises à jour",
+            command=self._update_all)
+        self.btn_update_all.pack(side="left")
+        # wraplength : le message d'état s'enroule au lieu d'être
+        # tronqué au bord droit de la fenêtre
+        self.lbl_hub = ttk.Label(r, text="",
+                                 wraplength=640, justify="left")
+        self._muted_labels.append(self.lbl_hub)
+        self.lbl_hub.pack(side="left", padx=10, fill="x", expand=True)
+
+        self._thread(self._check_all_models)
 
     # ============================================================ À PROPOS
     def _build_about_tab(self):

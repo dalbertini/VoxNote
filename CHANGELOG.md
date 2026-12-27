@@ -3,6 +3,15 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.2] — 27 décembre 2026
+
+### Modifié
+- Les modèles IA ont leur propre onglet « Modèles IA » (listes
+  d'installation, vérification des mises à jour), l'onglet
+  Administration générale conserve les réglages (micro, programme
+  cible, raccourcis, dossier des modèles). Structure prête pour
+  accueillir de futurs modèles.
+
 ## [0.4.1] — 27 décembre 2026
 
 ### Modifié
