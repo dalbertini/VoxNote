@@ -3,6 +3,17 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.0] — 27 décembre 2026
+
+### Ajouté
+- **Thème clair / sombre** : bouton lune 🌙 / soleil ☀️ en haut à
+  droite, palette sombre douce (gris ardoise, pas de noir profond),
+  choix mémorisé dans config.json.
+- **Réduction vers le systray** : la croix de la fenêtre ne quit plus,
+  VoxNote se réduit près de l'horloge et continue de fonctionner
+  (raccourci global actif). Menu du tray : Ouvrir / Dicter / Quitter.
+  Nécessite pystray + pillow (requirements.txt mis à jour).
+
 ## [0.3.5] — 26 décembre 2026
 
 ### Modifié

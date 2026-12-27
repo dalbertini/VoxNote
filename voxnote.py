@@ -15,6 +15,10 @@ Onglets :
   4. À propos         : version, licences, lien GitHub, vérification
                          automatique de mise à jour au démarrage.
 
+Thème clair/sombre (bouton lune/soleil en haut à droite), réduction
+vers la zone de notification Windows (systray) au lieu de quitter
+lorsqu'on ferme la fenêtre (nécessite pystray + pillow).
+
 Installation (une seule fois) :
     pip install torch transformers huggingface_hub sounddevice numpy
 
@@ -301,6 +305,21 @@ def _app_version():
 
 APP_VERSION = _app_version()
 
+# Palettes : « clair » fidèle au look Windows habituel, « sombre » doux
+# (gris ardoise, pas de noir profond) pour reposer les yeux.
+THEMES = {
+    "light": {
+        "bg": "#f0f0f0", "fg": "#202020", "entry": "#ffffff",
+        "muted": "#666666", "btn": "#e1e1e1", "btn_active": "#c9c9c9",
+        "tab": "#e6e6e6", "tab_active": "#f0f0f0",
+    },
+    "dark": {
+        "bg": "#3c4043", "fg": "#e8eaed", "entry": "#4a4f54",
+        "muted": "#aab0b5", "btn": "#4a4f54", "btn_active": "#585d62",
+        "tab": "#33373a", "tab_active": "#4a4f54",
+    },
+}
+
 # --------------------------------------------------------------------------
 # Définition des modèles gérés
 # --------------------------------------------------------------------------
@@ -334,6 +353,7 @@ def load_config():
         "clean_transcript": True,      # retirer hésitations et répétitions
         "models_dir": None,            # dossier des modèles (ex: D:\modeles)
         "hotkey_dict": "ctrl+alt+d",   # raccourci global dictée (bascule)
+        "theme": "light",              # "light" | "dark"
     }
     if os.path.exists(CONFIG_PATH):
         try:
@@ -585,6 +605,7 @@ class App(tk.Tk):
             pass
 
         self.cfg = load_config()
+        self._muted_labels = []   # étiquettes grisées, recolorées au thème
         self.engines = Engines(self.cfg)
         try:
             self.hub = ModelHub(self.cfg.get("models_dir"))
@@ -596,8 +617,73 @@ class App(tk.Tk):
         self._build_translation_tab()
         self._build_admin_tab()
         self._build_about_tab()
+        self._apply_theme(self.cfg.get("theme", "light"))
         self._thread(self._check_update)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    # ---------------------------------------------------------------- thème
+    def _toggle_theme(self):
+        cur = self.cfg.get("theme", "light")
+        new = "dark" if cur == "light" else "light"
+        self.cfg["theme"] = new
+        save_config(self.cfg)
+        self._apply_theme(new)
+
+    def _apply_theme(self, name):
+        """Applique la palette claire ou sombre à toute l'interface."""
+        if name not in THEMES:
+            name = "light"
+        p = THEMES[name]
+        self._palette = p
+        self.configure(bg=p["bg"])
+        style = ttk.Style(self)
+        style.configure(".", background=p["bg"], foreground=p["fg"])
+        style.configure("TFrame", background=p["bg"])
+        style.configure("TLabel", background=p["bg"], foreground=p["fg"])
+        style.configure("TLabelframe", background=p["bg"],
+                         foreground=p["fg"])
+        style.configure("TLabelframe.Label", background=p["bg"],
+                         foreground=p["fg"])
+        style.configure("TNotebook", background=p["bg"],
+                         borderwidth=0)
+        style.configure("TNotebook.Tab", background=p["tab"],
+                         foreground=p["fg"], padding=(10, 5))
+        style.map("TNotebook.Tab",
+                  background=[("selected", p["tab_active"])])
+        style.configure("TButton", background=p["btn"],
+                         foreground=p["fg"], padding=(6, 3))
+        style.map("TButton",
+                  background=[("active", p["btn_active"])],
+                  foreground=[("active", p["fg"])])
+        style.configure("TCombobox", fieldbackground=p["entry"],
+                        background=p["bg"], foreground=p["fg"],
+                        arrowcolor=p["fg"])
+        # menu déroulant des combobox
+        self.option_add("*TCombobox*Listbox.background", p["entry"])
+        self.option_add("*TCombobox*Listbox.foreground", p["fg"])
+        self.option_add("*TCombobox*Listbox.selectBackground",
+                        p["btn_active"])
+        # zones de texte
+        for w in (getattr(self, "txt_dict", None),
+                  getattr(self, "txt_src", None),
+                  getattr(self, "txt_dst", None)):
+            if w is not None:
+                w.config(bg=p["entry"], fg=p["fg"],
+                         insertbackground=p["fg"],
+                         selectbackground=p["btn_active"])
+        # étiquettes grisées
+        for w in self._muted_labels:
+            try:
+                w.config(foreground=p["muted"])
+            except Exception:
+                pass
+        # bouton lune/soleil
+        if hasattr(self, "btn_theme"):
+            self.btn_theme.config(text="☀️" if name == "dark" else "🌙")
+        # les statuts de modèles gardent leurs couleurs dynamiques ;
+        # on les rafraîchit pour éviter un contraste hérité.
+        if hasattr(self, "model_rows") and self.model_rows:
+            self._thread(self._check_all_models)
 
     # ---------------------------------------------------------------- utils
     def _thread(self, fn):
@@ -611,10 +697,19 @@ class App(tk.Tk):
     # ------------------------------------------------------------ notebook
     def _build_notebook(self):
         style = ttk.Style(self)
+        # clam : thème ttk dont les couleurs sont réellement modifiables
+        # (contrairement à vista, figé par Windows).
         try:
-            style.theme_use("vista")
+            style.theme_use("clam")
         except Exception:
             pass
+        # Barre supérieure : bouton lune/soleil à droite
+        header = ttk.Frame(self)
+        header.pack(fill="x", padx=8, pady=(8, 0))
+        self.btn_theme = ttk.Button(header, text="🌙", width=4,
+                                     command=self._toggle_theme,
+                                     cursor="hand2")
+        self.btn_theme.pack(side="right")
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill="both", expand=True, padx=8, pady=8)
 
@@ -1000,7 +1095,8 @@ class App(tk.Tk):
         ent_hk.pack(side="left", padx=6)
         ttk.Button(row, text="Appliquer", width=10,
                    command=self._apply_hotkey).pack(side="left", padx=4)
-        self.lbl_hotkey = ttk.Label(box25, text="", foreground="#666")
+        self.lbl_hotkey = ttk.Label(box25, text="")
+        self._muted_labels.append(self.lbl_hotkey)
         self.lbl_hotkey.pack(anchor="w", padx=8, pady=(0, 6))
 
         # --- Modèles ---
@@ -1028,8 +1124,9 @@ class App(tk.Tk):
         self.btn_update_all.pack(side="left")
         # wraplength : le message d'état s'enroule au lieu d'être
         # tronqué au bord droit de la fenêtre
-        self.lbl_hub = ttk.Label(r, text="", foreground="#666",
+        self.lbl_hub = ttk.Label(r, text="",
                                  wraplength=640, justify="left")
+        self._muted_labels.append(self.lbl_hub)
         self.lbl_hub.pack(side="left", padx=10, fill="x", expand=True)
 
         # restaure la config programme cible
@@ -1226,12 +1323,16 @@ class App(tk.Tk):
         ):
             ttk.Label(box, text=line).pack(anchor="w", padx=10, pady=2)
 
-        ttk.Label(f, foreground="#666",
-                  text="Dictée et traduction 100 % locales — aucune donnée "
-                       "ne quitte votre machine.").pack(pady=6)
-        ttk.Label(f, foreground="#888",
-                  text="Fabriqué avec amour par David Albertini "
-                       "et Vibe (Mistral) 🎄").pack(pady=(0, 4))
+        lbl_local = ttk.Label(
+            f, text="Dictée et traduction 100 % locales — aucune donnée "
+                    "ne quitte votre machine.")
+        self._muted_labels.append(lbl_local)
+        lbl_local.pack(pady=6)
+        lbl_love = ttk.Label(
+            f, text="Fabriqué avec amour par David Albertini "
+                    "et Vibe (Mistral) 🎄")
+        self._muted_labels.append(lbl_love)
+        lbl_love.pack(pady=(0, 4))
 
     def _open_github(self):
         import webbrowser
@@ -1279,8 +1380,74 @@ class App(tk.Tk):
 
     # ------------------------------------------------------------------ fin
     def _on_close(self):
+        """La croix ne quit pas : VoxNote se réduit dans la zone de
+        notification (systray), à côté de l'horloge, et continue de
+        fonctionner (raccourci global actif). Quitter via le menu du
+        systray. Si pystray/PIL sont absents : comportement normal."""
         save_config(self.cfg)
-        self.destroy()
+        if self._setup_tray():
+            self.withdraw()
+        else:
+            self.destroy()
+
+    def _setup_tray(self):
+        """Crée l'icône de notification (une seule fois). Retourne True
+        si le systray est disponible."""
+        if getattr(self, "_tray_icon", None) is not None:
+            return True
+        try:
+            import pystray
+            from PIL import Image
+        except ImportError:
+            return False
+        png = _resource("logo_256.png") or _resource("logo.ico")
+        if not png:
+            return False
+        try:
+            img = Image.open(png)
+        except Exception:
+            return False
+        menu = pystray.Menu(
+            pystray.MenuItem("Ouvrir VoxNote", self._tray_open,
+                             default=True),
+            pystray.MenuItem("Dicter (bascule)", self._tray_dictate),
+            pystray.MenuItem("Quitter", self._tray_quit),
+        )
+        self._tray_icon = pystray.Icon(
+            "VoxNote", img, "VoxNote — dictée & traduction", menu)
+        # run_detached : boucle du tray dans son propre thread, sans
+        # bloquer mainloop() de Tkinter.
+        self._tray_icon.run_detached()
+        return True
+
+    # les callbacks pystray s'exécutent dans son thread : on repasse
+    # par la file d'événements Tk.
+    def _tray_open(self, _icon=None, _item=None):
+        self._ui(self.deiconify)
+
+    def _tray_dictate(self, _icon=None, _item=None):
+        self._ui(self._ptt_toggle)
+
+    def _tray_quit(self, _icon=None, _item=None):
+        def quit_now():
+            ic = getattr(self, "_tray_icon", None)
+            if ic is not None:
+                try:
+                    ic.stop()
+                except Exception:
+                    pass
+            self.destroy()
+        self._ui(quit_now)
+
+    def destroy(self):
+        ic = getattr(self, "_tray_icon", None)
+        if ic is not None:
+            try:
+                ic.stop()
+            except Exception:
+                pass
+            self._tray_icon = None
+        super().destroy()
 
 
 def m_repo(key):

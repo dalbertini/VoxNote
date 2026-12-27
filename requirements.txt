@@ -5,3 +5,5 @@ sounddevice
 numpy
 sentencepiece
 keyboard
+pystray
+pillow

@@ -21,6 +21,7 @@ if not exist "%PYDIR%\python3.dll" (
 pyinstaller --onefile --noconsole --name VoxNote ^
   --collect-all kernels ^
   --collect-all transformers ^
+  --collect-all pystray ^
   --add-binary "%PYDIR%\python3.dll;." ^
   --icon=logo.ico ^
   --add-data "logo.ico;." ^
