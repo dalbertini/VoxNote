@@ -3,6 +3,13 @@
 Toutes les versions notables sont documentées ici.
 Format : [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.5] — 27 décembre 2026
+
+### Corrigé
+- Thème sombre : la case « Réduire dans la zone de notification »
+  devenait illisible au survol de la souris (fond actif clair hérité
+  du thème clam). Le survol utilise désormais la palette du thème.
+
 ## [0.4.4] — 27 décembre 2026
 
 ### Modifié

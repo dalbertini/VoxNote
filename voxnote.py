@@ -674,6 +674,13 @@ class App(tk.Tk):
         style.map("TButton",
                   background=[("active", p["btn_active"])],
                   foreground=[("active", p["fg"])])
+        # cases à cocher : sans ce map, le survol garde le fond clair
+        # par défaut de clam et le texte du mode sombre devient illisible
+        style.configure("TCheckbutton", background=p["bg"],
+                        foreground=p["fg"])
+        style.map("TCheckbutton",
+                  background=[("active", p["bg"])],
+                  foreground=[("active", p["fg"])])
         style.configure("TCombobox", fieldbackground=p["entry"],
                         background=p["bg"], foreground=p["fg"],
                         arrowcolor=p["fg"])
